@@ -59,7 +59,7 @@ node --env-file=.env server.js
 
 首次启动创建空数据库。仅在本地需要示例物资时设置 `MATERIALS_DEMO=true`；生产环境保持关闭。
 
-可选备案号使用构建变量 `VITE_ICP_NUMBER`。在构建进程环境中设置，或写入 `frontend/.env.local` 后构建；未设置则隐藏。不要复用其他站点的备案信息。
+页脚备案号链接至工信部备案系统。只有主机名为 `cyb3r.art` 时才显示原站备案号，子域名和本地预览不继承。其他部署默认隐藏备案链接，可在构建进程中设置 `VITE_ICP_NUMBER` 或写入 `frontend/.env.local` 后重新构建。配置的自有备案号优先，其他域名误填原站号码时仍会隐藏。
 
 ## 验证
 

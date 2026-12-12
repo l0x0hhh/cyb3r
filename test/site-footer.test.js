@@ -13,6 +13,20 @@ test('按北京时间上线时刻计算，跨日进位，客户端时钟偏早�
   assert.equal(formatSiteRuntime(start + 86400000), '本站已运行 1 天 00 小时 00 分 00 秒');
 });
 
+// 备案按浏览器解析后的完整主机名区分，不能由子域或相似域名继承。
+test('原站备案仅在主域名显示，独立部署可以使用自己的备案号', async () => {
+  const { resolveFilingNumber } = await import('../frontend/src/components/SiteFooter.js');
+  const original = '豫ICP备2026040615号-1';
+  assert.equal(resolveFilingNumber('cyb3r.art'), original);
+  assert.equal(resolveFilingNumber('cyb3r.art', '   '), original);
+  for (const host of [undefined, 'localhost', '127.0.0.1', 'www.cyb3r.art', 'cyb3r.art.example.org', 'notcyb3r.art']) {
+    assert.equal(resolveFilingNumber(host), '');
+    assert.equal(resolveFilingNumber(host, ' ' + original + ' '), '');
+  }
+  assert.equal(resolveFilingNumber('campus.example.org', '  自有备案号  '), '自有备案号');
+  assert.equal(resolveFilingNumber('cyb3r.art', '更新后的备案号'), '更新后的备案号');
+});
+
 function setupFooter(t, useSiteFooter, respond) {
   const page = new EventTarget();
   let notify, disconnected = false;
