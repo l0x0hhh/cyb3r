@@ -72,3 +72,4 @@
 
 - 设备、团委物资和管理端共用运行时间、按需加载的一言和备案链接。桌面并排显示元信息，窄屏分行。跨日、超时、切换目录和可见性测试通过。Windows 279 项通过，5 项仅 Linux 运行。
 - 涉及 frontend/src/components/SiteFooter.js、frontend/src/composables/use-site-footer.js、frontend/src/styles/base.css、test/frontend-source.test.js、test/site-footer.test.js 以及 docs 下的 CURRENT_STATUS.md、PROJECT_GUIDE.md 和 CHANGELOG.md。
+- 运行版本 9c8c5c0 通过 Linux CI 及生产只读检查。时间与一言已发布。公开构建未包含本机备案配置，线上备案号待配置。
