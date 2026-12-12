@@ -12,7 +12,8 @@
 
 ## 借还前端
 
-- 设备端 /borrow 与团委物资 /materials 复用 components/PortalHeader.js、CatalogTools.js、CatalogCart.js 和 SiteFooter.js。顶部切换业务，第二行选择借还或录入，搜索、分类、图片和列表模式及底部清单使用同一布局。管理端同样使用静态页脚，备案链接只在配置后出现。保留首页 DB-IP 署名。
+- 设备端 /borrow 与团委物资 /materials 复用 components/PortalHeader.js、CatalogTools.js、CatalogCart.js 和 SiteFooter.js。顶部切换业务，第二行选择借还或录入，搜索、分类、图片和列表模式及底部清单使用同一布局。登录后的管理端复用同一个页脚，保留首页 DB-IP 署名。
+- components/SiteFooter.js 和 composables/use-site-footer.js 显示站点运行时间与一言。按北京时间 2026-07-21 12:00 起算，离开页尾或隐藏标签页时暂停秒表，重新显示时按实际时间校准。每次整页加载最多请求一次诗词或哲学一言，跨目录共用。请求不带凭据和来路，2.5 秒超时或无有效内容时保留本地文案。备案号由构建变量 VITE_ICP_NUMBER 配置，未配置时隐藏，配置后链接至工信部备案系统。本机配置不会随源码进入服务器构建。
 - services/catalog-session.js 在当前标签页 sessionStorage 中保存图片或列表偏好，以及按业务隔离的物品编号和数量。初次加载以最新可借目录恢复，缺货不恢复，超出库存时数量下调。禁止在清单里存姓名、手机号、借用凭证或表单内容。存储不可用时仍可完成当前页借还。两类清单分开提交。
 - pages/BorrowPage.js 处理设备借还、扫码详情和本机记录，components/MotionDeviceCard.tsx 渲染设备卡片。pages/MaterialsPage.js 处理物资借还、入库与嵌入后台。两类清单均先核对再填表，物资可以在清单里直接输入数量。pages/AdminPage.js 负责登录、业务分区与权限菜单。/admin 和 /materials/admin 使用同一登录，后者默认进入物资库存，实际可见菜单受账号权限限制。
 - 上述源码位于 frontend/src/。styles/base.css 定义全局色彩与控件，portal-links.css 定义公共页头、工具栏和列表，borrow.css 定义卡片、清单和设备业务样式。materials.css 负责物资表单、记录和弹窗，materials-public.css 在 .mm-app--public 内补充物资目录，materials-admin.css 在 .mm-app--embedded 内补充后台表格。admin.css 和 admin-areas.css 控制统一后台及管理区切换，assets/camera.svg 用于后台登录。

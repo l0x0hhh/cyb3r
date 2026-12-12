@@ -67,3 +67,8 @@
 - 设备与物资链接支持按住选中项拖动，松手切换一次。隐藏手机分类滚动条并保留横滑，修复窄屏登录页标题左侧白边。Windows 测试 276 项通过，5 项 Linux 发布测试跳过，隔离预览登录与退出通过。
 - 涉及 frontend/src/components/PortalHeader.js、frontend/src/services/catalog-motion.js、frontend/src/styles 下的 portal-links.css、glass.css 和 admin.css、test/portal-motion.test.js 以及 docs 下的 CURRENT_STATUS.md、PROJECT_GUIDE.md 和 CHANGELOG.md。
 - 4a398a4 已推送 main 并上线。Linux CI 与生产只读检查通过，五个入口和资源哈希已核对，23 个图片地址正常。实机手势与登录页显示待反馈。
+
+## 2026-12-12 恢复站点运行时间和一言
+
+- 设备、团委物资和管理端共用运行时间、按需加载的一言和备案链接。桌面并排显示元信息，窄屏分行。跨日、超时、切换目录和可见性测试通过。Windows 279 项通过，5 项仅 Linux 运行。
+- 涉及 frontend/src/components/SiteFooter.js、frontend/src/composables/use-site-footer.js、frontend/src/styles/base.css、test/frontend-source.test.js、test/site-footer.test.js 以及 docs 下的 CURRENT_STATUS.md、PROJECT_GUIDE.md 和 CHANGELOG.md。

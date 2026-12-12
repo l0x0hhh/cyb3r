@@ -225,12 +225,15 @@ test('public and administrator pages identify the JNU Cyber Security School', ()
   assert.match(documentSource, /<title>暨南大学网络空间安全学院 · 设备管理系统<\/title>/);
 });
 
-// 三个页面都从同一组件按配置显示备案链接。
-test('footer keeps the configured filing number without background timers or external quotes', () => {
+// 页脚统一展示一言、计时和已配置的备案链接，避免读屏每秒播报。
+test('shared footer renders a quiet timer, quote and configured filing link', () => {
   assert.match(footerSource, /import\.meta\.env\.VITE_ICP_NUMBER/);
   assert.ok(footerSource.includes('v-if="filingNumber" class="page-footer__filing-link" href="https://beian.miit.gov.cn/"'));
   assert.ok(footerSource.includes('{{ filingNumber }}'));
-  assert.doesNotMatch(source, /hitokoto|siteRuntime|page-footer__runtime/i);
+  assert.ok(footerSource.includes('role="timer" aria-live="off">{{ siteRuntime }}'));
+  assert.ok(footerSource.includes(':href="quote.url || null" target="_blank" rel="noopener noreferrer">{{ quote.text }}'));
+  assert.match(documentSource, /\.page-footer__runtime\s*\{[^}]*font-variant-numeric: tabular-nums/);
+  assert.doesNotMatch(footerSource, /v-html/);
   assert.doesNotMatch(footerSource, /setInterval|setTimeout|fetch\(/);
   assert.ok(documentSource.includes('.page-footer__filing-link:focus-visible'));
 });
