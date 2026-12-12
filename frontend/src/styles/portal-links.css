@@ -20,8 +20,13 @@
 .portal-emblem { width: 50px; height: 50px; }
 .portal-title { color: white; font-size: 22px; line-height: 1.3; letter-spacing: .06em; }
 .portal-affiliation { margin-top: 3px; color: #c1d5df; font-size: 13px; letter-spacing: .05em; }
-.portal-switch { padding: 4px; background: #082333; border: 1px solid #385364; border-radius: 10px; }
+/* 业务切换允许横向拖动，纵向滑动和双指缩放交给浏览器。 */
+.portal-switch {
+  padding: 4px; background: #082333; border: 1px solid #385364; border-radius: 10px;
+  touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none;
+}
 .portal-switch a {
+  -webkit-touch-callout: none; -webkit-user-drag: none;
   justify-content: center; gap: 9px; padding-inline: 24px; min-height: 44px;
   border-radius: 6px; color: #d7e6ee; font-size: 15px; font-weight: 550; text-decoration: none;
 }
@@ -116,7 +121,9 @@
   .portal-search-bar { grid-area: 2 / 1 / 3 / -1; }
   .portal-search { font-size: 16px; }
   .catalog-filters { margin: 10px 0 14px; gap: 6px; }
-  .portal-chips { gap: 3px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  /* 只隐藏分类栏的滚动条，保留原生横滑与键盘滚入。 */
+  .portal-chips { gap: 3px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .portal-chips::-webkit-scrollbar { display: none; width: 0; height: 0; }
   .portal-chip { flex: none; }
   .portal-chip:focus-visible { outline-offset: -3px; }
   .portal-chip { padding-inline: 11px; min-height: 42px; font-size: 14px; }

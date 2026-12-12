@@ -224,3 +224,100 @@ test('桌面借还平分剩余宽度，放宽后透镜仍在原像素预算内',
   assert.deepEqual(lensResolution(136, 46, 3), { width: 272, height: 92, scale: 2 });
   assert.equal(lensResolution(0, 46, 2), null);
 });
+
+// 两个业务是独立页面。模拟旧页松手、新页挂载后浏览器再合成一次 click。
+test('页头链接双向拖动只切换一次，长按、取消、竖向滑动和组合键各自独立', async () => {
+  const { glide } = await motion;
+  const { default: Header } = await import('../frontend/src/components/PortalHeader.js');
+  const { createSSRApp } = require('vue');
+  const { renderToString } = require('vue/server-renderer');
+  assert.match(Header.template, /class="portal-switch" v-glide\.drag="materials"/);
+  const ownerDocument = {}, visits = [];
+  let captures = 0;
+  function mount(current) {
+    const events = new Map();
+    const mark = {
+      offsetWidth: 72, style: { transform: '', removeProperty() { this.transform = ''; } },
+      getBoundingClientRect: () => ({ left: 72 * current, width: 72, top: 0 })
+    };
+    const anchors = ['/borrow','/materials'].map((path, i) => ({
+      closest(selector) { return selector === 'a[aria-current="page"]' && current === i ? this : null; },
+      querySelector() { return mark; }, focus() {}, setPointerCapture() { captures++; },
+      getBoundingClientRect: () => ({ left: 72*i, width: 72 }),
+      click() { if (!fire('click', { detail: 0, target: this })) visits.push(path); }
+    }));
+    const track = {
+      ownerDocument, classList: { add() {}, remove() {} },
+      matches: selector => selector === '.portal-switch',
+      querySelectorAll: selector => selector === 'a[href]' ? anchors : [],
+      addEventListener(name, handler, { signal }) {
+        events.set(name, handler);
+        signal.addEventListener('abort', () => events.delete(name));
+      }
+    };
+    function fire(type, props = {}) {
+      let prevented = false;
+      events.get(type)({
+        type, timeStamp: 100, target: anchors[current], pointerId: 4,
+        pointerType: 'touch', clientX: current * 72 + 36, clientY: 22, button: 0,
+        preventDefault() { prevented = true; }, stopImmediatePropagation() {}, ...props
+      });
+      return prevented;
+    }
+    glide.mounted(track, { modifiers: { drag: true } });
+    return { fire, mark, unmount: () => glide.beforeUnmount(track) };
+  }
+  for (const current of [0, 1]) {
+    const html = await renderToString(createSSRApp(Header, { materials: !!current }));
+    const nav = html.match(/<nav class="portal-switch"[\s\S]*?<\/nav>/)[0];
+    assert.equal((nav.match(/draggable="false"/g)||[]).length, 2);
+    assert.equal((nav.match(/aria-current="page"/g)||[]).length, 1);
+  }
+  const a = mount(0);
+  a.fire('pointerdown', { ctrlKey: true });
+  a.fire('pointerdown', { button: 1 });
+  assert.equal(captures, 0);
+  assert.ok(!a.fire('contextmenu', { pointerType: 'mouse' }));
+  a.fire('pointerdown');
+  a.fire('pointermove', { clientX: 95, clientY: 120 });
+  assert.equal(a.mark.style.transform, '');
+  a.fire('pointercancel');
+  a.fire('pointerdown');
+  a.fire('pointermove', { clientX: 104 });
+  a.fire('lostpointercapture');
+  assert.equal(a.mark.style.transform, '');
+  assert.deepEqual(visits, []);
+  a.fire('pointerdown');
+  assert.ok(a.fire('contextmenu', { timeStamp: 830 }));
+  a.fire('pointermove', { clientX: 105, timeStamp: 900 });
+  assert.match(a.mark.style.transform, /translateX\(69px\)/);
+  assert.deepEqual(visits, []);
+  a.fire('pointerup', { clientX: 105, timeStamp: 920 });
+  assert.deepEqual(visits, ['/materials']);
+  a.unmount();
+  const b = mount(1);
+  assert.ok(b.fire('click', { detail: 1, timeStamp: 930 }));
+  assert.ok(!b.fire('click', { detail: 0, timeStamp: 940 }));
+  b.fire('pointerdown');
+  b.fire('pointermove', { clientX: 42 });
+  b.fire('pointerup', { clientX: 42 });
+  assert.deepEqual(visits, ['/materials','/borrow']);
+  b.unmount();
+  const c = mount(0);
+  c.fire('pointerdown');
+  c.fire('pointerup');
+  assert.ok(!c.fire('click', { detail: 1 }));
+  c.fire('keydown', { key: 'ArrowRight' });
+  assert.deepEqual(visits, ['/materials','/borrow','/materials']);
+  c.unmount();
+});
+
+test('移动端分类仍可横滑，极窄登录卡重置整层背景位置', () => {
+  const css = name => require('node:fs').readFileSync(require('node:path').join(__dirname, '../frontend/src/styles', name), 'utf8');
+  const portal = css('portal-links.css');
+  assert.match(portal, /\.portal-switch\s*\{[^}]*touch-action: pan-y pinch-zoom/);
+  assert.match(portal, /\.portal-chips\s*\{[^}]*overflow-x: auto;[^}]*scrollbar-width: none;/);
+  assert.match(portal, /\.portal-chips::-webkit-scrollbar\s*\{[^}]*display: none;/);
+  const mobile = css('admin.css').split('@media (max-width: 380px)')[1];
+  assert.match(mobile, /\.login-brand\s*\{[^}]*background:\s*var\(--masthead\) center \/ cover no-repeat var\(--ink\)/);
+});

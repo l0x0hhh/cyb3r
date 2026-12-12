@@ -540,7 +540,8 @@ a.record-contact-item { color: var(--brand-deep); font-weight: 600; }
   .nav-brand picture { display: none; }
   .nav-brand__title { font-size: 15px; }
   .nav-actions .btn { padding-inline: 7px; }
-  .login-brand { background-image: var(--masthead); background-size: cover; }
+  /* 隐去相机后重置整层背景，避免沿用插图的横向偏移而露出白边。 */
+  .login-brand { background: var(--masthead) center / cover no-repeat var(--ink); }
   .email-settings-row { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,4 @@
-// 借还占据主操作区，物资录入与管理入口独立放置，主滑块只在借还间移动。
+// 业务链接与借还按钮共用拖动手势，保留普通链接的地址和组合键操作。
 import UiIcon from './UiIcon.js';
 import GlassOptics from './GlassOptics.js';
 import { followLight } from '../services/interaction-light.js';
@@ -31,9 +31,9 @@ export default {
             <p class="portal-affiliation">暨南大学网络空间安全学院</p>
           </div>
         </div>
-        <nav class="portal-switch" @pointermove="followLight" aria-label="借还服务">
-          <a href="/borrow" @click="navigate($event, !materials)" :aria-current="!materials ? 'page' : undefined"><span v-if="!materials" class="choice-mark" aria-hidden="true"></span><UiIcon name="camera" />设备借还</a>
-          <a href="/materials" @click="navigate($event, materials)" :aria-current="materials ? 'page' : undefined"><span v-if="materials" class="choice-mark" aria-hidden="true"></span><UiIcon name="box" />团委物资</a>
+        <nav class="portal-switch" v-glide.drag="materials" @pointermove="followLight" aria-label="借还服务">
+          <a href="/borrow" draggable="false" @click="navigate($event, !materials)" :aria-current="!materials ? 'page' : undefined"><span v-if="!materials" class="choice-mark" aria-hidden="true"></span><UiIcon name="camera" />设备借还</a>
+          <a href="/materials" draggable="false" @click="navigate($event, materials)" :aria-current="materials ? 'page' : undefined"><span v-if="materials" class="choice-mark" aria-hidden="true"></span><UiIcon name="box" />团委物资</a>
         </nav>
       </div>
     </header>

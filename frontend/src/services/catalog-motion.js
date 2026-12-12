@@ -45,13 +45,23 @@ export function moveHighlight(node, from) {
 const beforeChoice = new WeakMap();
 const dragControllers = new WeakMap();
 
-// 只给短选项组启用拖动。选项始终是可聚焦的原生按钮，松手才提交一次切换。
+// 切换业务会重建整个页头。用同一文档记住松手产生的点击，避免新链接再次跳转。
+const portalClicks = new WeakMap();
+
+// 短选项和页头链接共用拖动手势，原生点击负责提交，键盘与辅助技术可直接触发。
 function enableLens(el) {
   const controller = new AbortController();
   dragControllers.set(el, controller);
   const listen = (type, fn, capture = false) => el.addEventListener(type, fn, { signal: controller.signal, capture });
-  const options = () => Array.from(el.querySelectorAll('button:not(:disabled)'));
+  const links = el.matches?.('.portal-switch');
+  const options = () => Array.from(el.querySelectorAll(links ? 'a[href]' : 'button:not(:disabled)'));
+  const activeSelector = links ? 'a[aria-current="page"]' : 'button[aria-pressed="true"]';
   let grip, suppressClick = false;
+  if (links) {
+    listen('contextmenu', event => {
+      if (grip?.touch || event.pointerType === 'touch') event.preventDefault();
+    });
+  }
 
   listen('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey || grip) return;
@@ -66,9 +76,11 @@ function enableLens(el) {
     button.click();
   });
   listen('pointerdown', event => {
+    if (links) portalClicks.delete(el.ownerDocument);
     if (event.button !== 0 || event.isPrimary === false || grip) return;
+    if (links && (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)) return;
     suppressClick = false;
-    const selected = event.target.closest('button[aria-pressed="true"]');
+    const selected = event.target.closest(activeSelector);
     const mark = selected?.querySelector('.choice-mark');
     if (!mark || !selected.setPointerCapture) return;
     const items = options().map(button => {
@@ -76,7 +88,10 @@ function enableLens(el) {
       return { button, center: rect.left + rect.width / 2 };
     });
     const center = items.find(item => item.button === selected).center;
-    grip = { id: event.pointerId, start: event.clientX, items, selected, mark, width: mark.offsetWidth, center };
+    grip = {
+      id: event.pointerId, start: event.clientX, top: event.clientY, touch: event.pointerType === 'touch',
+      items, selected, mark, width: mark.offsetWidth, center
+    };
     selected.setPointerCapture(event.pointerId);
     showLens(mark);
   });
@@ -84,7 +99,8 @@ function enableLens(el) {
     if (!grip || grip.id !== event.pointerId) return;
     const { items, mark, center, start } = grip;
     if (!grip.moved) {
-      if (Math.abs(event.clientX - start) < 5) return;
+      const distance = Math.abs(event.clientX - start);
+      if (distance < 5 || distance < Math.abs(event.clientY - grip.top)) return;
       grip.moved = true;
       playing.get(mark)?.cancel();
       el.classList.add('is-gliding');
@@ -104,8 +120,13 @@ function enableLens(el) {
     clearLens(el);
     if (!moved) return;
     el.classList.remove('is-gliding');
-    suppressClick = true;
+    if (links) {
+      portalClicks.set(el.ownerDocument, { id: event.pointerId, until: event.timeStamp + 600 });
+    } else {
+      suppressClick = true;
+    }
     if (event.type === 'pointerup' && destination !== selected) {
+      // 保留拖到的位置，交给跨页 enterPortal 或同页 glide 接着移动。
       destination.focus({ preventScroll: true });
       destination.click();
     } else {
@@ -117,8 +138,15 @@ function enableLens(el) {
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(type, release);
   // 触摸松开还会产生一次原生 click，只拦截这次，不影响键盘和读屏。
   listen('click', event => {
-    if (!suppressClick || !event.detail) return;
-    suppressClick = false;
+    if (!event.detail) return;
+    if (links) {
+      const click = portalClicks.get(el.ownerDocument);
+      if (!click || event.timeStamp > click.until || (event.pointerId > 0 && event.pointerId !== click.id)) return;
+      portalClicks.delete(el.ownerDocument);
+    } else {
+      if (!suppressClick) return;
+      suppressClick = false;
+    }
     event.stopImmediatePropagation();
     event.preventDefault();
   }, true);

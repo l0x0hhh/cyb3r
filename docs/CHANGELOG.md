@@ -61,3 +61,8 @@
 - 设备与物资的主操作平分剩余空间，手机布局保持原样。调整高分屏折射采样和拖动边界，增加回归检查。Windows 274 项通过，5 项 Linux 发布测试跳过。
 - 涉及 frontend/src/styles/portal-links.css、frontend/src/services/liquid-lens.js、frontend/src/services/catalog-motion.js、test/portal-motion.test.js、docs/CURRENT_STATUS.md、docs/PROJECT_GUIDE.md 和 docs/CHANGELOG.md。
 - e6d9ecd 已推送至 main。Linux CI、专用发布入口和生产只读检查通过。五个页面、主脚本和样式、公开目录接口及 23 个图片地址已核对，桌面和手机实测待反馈。
+
+## 2026-12-12 手机端切换与登录页
+
+- 设备与物资链接支持按住选中项拖动，松手切换一次。隐藏手机分类滚动条并保留横滑，修复窄屏登录页标题左侧白边。Windows 测试 276 项通过，5 项 Linux 发布测试跳过，隔离预览登录与退出通过。
+- 涉及 frontend/src/components/PortalHeader.js、frontend/src/services/catalog-motion.js、frontend/src/styles 下的 portal-links.css、glass.css 和 admin.css、test/portal-motion.test.js 以及 docs 下的 CURRENT_STATUS.md、PROJECT_GUIDE.md 和 CHANGELOG.md。

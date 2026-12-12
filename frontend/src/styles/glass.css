@@ -29,6 +29,12 @@
 }
 .portal-switch a { border-radius: 999px; color: #effaff; }
 .portal-switch a[aria-current="page"] { color: #0d364b; }
+/* 滑块拖出原位后，轨道上的字用浅色，透镜内部单独绘制深色字。 */
+.portal-switch.is-gliding a { cursor: grabbing; }
+.portal-switch.is-gliding:has(.moving-lens) a[aria-current],
+.portal-switch.is-gliding:has(.moving-lens) a[aria-current] .ui-icon {
+  color: #effaff; transition: none;
+}
 .portal-switch .choice-mark {
   background: linear-gradient(158deg, rgb(255 255 255 / 98%), rgb(226 248 255 / 94%) 72%, rgb(211 241 249 / 97%));
   border: 1px solid rgb(255 255 255 / 78%);
@@ -83,8 +89,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .portal-header::before, .admin-nav::before { animation: campus-light 23s ease-in-out infinite alternate; }
   .portal-switch::after, .portal-cart__bar::after { transition: opacity .25s var(--ease-out); }
-  .portal-switch:active .choice-mark { scale: .975; }
-  .portal-switch .choice-mark { transition: scale .22s var(--ease-travel); }
 }
 @keyframes campus-light { from { background-position: 14% 50%; } to { background-position: 84% 50%; } }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {

@@ -16,7 +16,7 @@
 - services/catalog-session.js 在当前标签页 sessionStorage 中保存图片或列表偏好，以及按业务隔离的物品编号和数量。初次加载以最新可借目录恢复，缺货不恢复，超出库存时数量下调。禁止在清单里存姓名、手机号、借用凭证或表单内容。存储不可用时仍可完成当前页借还。两类清单分开提交。
 - pages/BorrowPage.js 处理设备借还、扫码详情和本机记录，components/MotionDeviceCard.tsx 渲染设备卡片。pages/MaterialsPage.js 处理物资借还、入库与嵌入后台。两类清单均先核对再填表，物资可以在清单里直接输入数量。pages/AdminPage.js 负责登录、业务分区与权限菜单。/admin 和 /materials/admin 使用同一登录，后者默认进入物资库存，实际可见菜单受账号权限限制。
 - 上述源码位于 frontend/src/。styles/base.css 定义全局色彩与控件，portal-links.css 定义公共页头、工具栏和列表，borrow.css 定义卡片、清单和设备业务样式。materials.css 负责物资表单、记录和弹窗，materials-public.css 在 .mm-app--public 内补充物资目录，materials-admin.css 在 .mm-app--embedded 内补充后台表格。admin.css 和 admin-areas.css 控制统一后台及管理区切换，assets/camera.svg 用于后台登录。
-- main.js 为两个公开目录处理站内切换及前进后退。services/catalog-motion.js 控制卡片重排、分类选中和照片视图过渡。图片与列表、后台统计时段支持点击、拖动选中块或方向键切换。触摸取消不提交，长按物资加减的 600 毫秒规则不变。
+- main.js 为两个公开目录处理站内切换及前进后退。services/catalog-motion.js 控制卡片重排、分类选中和照片视图过渡。页头的设备与物资链接、借还选项、图片与列表、后台统计时段支持点击、按住选中块拖动后松手或用方向键切换。页头保留链接和组合键行为，跨页过滤松手后的重复点击。手机分类栏保留原生横滑并隐藏滚动条。窄屏登录卡在隐藏相机插图时同时重置背景位置。触摸取消不提交，长按物资加减的 600 毫秒规则不变。
 - components/GlassOptics.js、services/interaction-light.js 和 styles/glass.css 提供导航与清单的边缘光影及局部按钮反馈。正文、库存及表单保持实底。styles/catalog-motion.css、catalog-cart-motion.css 分别控制目录和清单动效。无视图过渡或滤镜支持时仍可操作，尊重系统减少动态效果设置。
 - services/borrow-outcome.js 校验批量设备和物资整单的成功条件。components/SuccessBurst.js 只在新借用完整成功、当前查询内的设备全部归还或一张物资单全部结清后局部播放一次，最长 800 毫秒。部分完成、冲突、重复请求、待审核和随意点击均不庆祝。列表不监听滚动来重播入场，桌面和触屏观感由维护者手动验收。
 
