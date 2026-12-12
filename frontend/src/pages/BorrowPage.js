@@ -1,13 +1,20 @@
-// 借还门户：保留运行时模板、页面私有状态、批量结算及展示动效。
+// 设备按真实位置重排。只有完整借用或归还最后一台时，成功提示才附带短暂彩纸。
+import UiIcon from '../components/UiIcon.js';
 import * as Vue from 'vue';
 import { useReducedMotion } from 'motion-v';
 import { borrowMotionComponents } from '../components/borrow-motion.js';
 import MotionDeviceCard from '../components/MotionDeviceCard.tsx';
 import { useDevicePresentation } from '../composables/use-device-presentation.js';
 import { useBorrowCart } from '../composables/use-borrow-cart.js';
-import { loadBorrowFireworks } from '../services/borrow-fireworks.js';
+import PortalHeader from '../components/PortalHeader.js';
+import SuccessBurst from '../components/SuccessBurst.js';
+import { completedBatch } from '../services/borrow-outcome.js';
+import { useCatalogMotion } from '../services/catalog-motion.js';
+import CatalogTools from '../components/CatalogTools.js';
+import CatalogCart from '../components/CatalogCart.js';
+import { restoreSelection, saveSelection, useListView } from '../services/catalog-session.js';
 import { apiCall } from '../services/api.js';
-import { useSiteFooter } from '../composables/use-site-footer.js';
+import SiteFooter from '../components/SiteFooter.js';
 import { formatDate } from '../utils/date.js';
 import { preference, savePreference } from '../services/preferences.js';
 
@@ -21,32 +28,19 @@ function getWaterfallColumnCount() {
 const BorrowPage = {
   template: `
     <div class="portal-page" :class="{ 'portal-page--feed': activeMode === 'borrow', 'portal-page--detail': activeMode === 'borrow' && selectedDeviceId }">
-      <!-- 借还页面专用点击粒子层，管理后台不渲染此 Canvas。 -->
-      <canvas class="fireworks" aria-hidden="true"></canvas>
-      <header class="portal-header">
-        <div class="portal-header__inner">
-          <div class="portal-brand">
-            <picture><source srcset="/assets/jnu-cyber-security-emblem.webp" type="image/webp" /><img class="portal-emblem" src="/assets/jnu-cyber-security-emblem.png" width="52" height="52" alt="暨南大学网络空间安全学院院徽" loading="eager" fetchpriority="high" decoding="async" /></picture>
-            <div class="portal-brand__copy">
-              <h1 class="portal-title">设备借还</h1>
-              <p class="portal-affiliation">暨南大学网络空间安全学院</p>
-            </div>
-          </div>
-        </div>
-      </header>
-      <nav class="portal-tabs" aria-label="借还导航">
-        <button class="portal-tab" :class="{ 'portal-tab--active': activeMode === 'borrow' }" @click="switchMode('borrow')">借设备</button>
-        <button class="portal-tab" :class="{ 'portal-tab--active': activeMode === 'return' }" @click="switchMode('return')">还设备</button>
-        <a class="portal-tab portal-tab--materials" href="/materials">物资借用 <span aria-hidden="true">↗</span></a>
-      </nav>
+      <!-- 将主要的两个动作放在同一宽轨道，图标方向与借还一致。 -->
+      <PortalHeader :active="activeMode" :locked="!!borrowDialog">
+        <button type="button" class="portal-tab" :aria-pressed="activeMode === 'borrow'" @click="switchMode('borrow')"><span v-if="activeMode === 'borrow'" class="choice-mark" aria-hidden="true"></span><UiIcon name="borrow" /><span>借设备</span></button>
+        <button type="button" class="portal-tab" :aria-pressed="activeMode === 'return'" @click="switchMode('return')"><span v-if="activeMode === 'return'" class="choice-mark" aria-hidden="true"></span><UiIcon name="return" /><span>还设备</span></button>
+      </PortalHeader>
 
-      <main class="portal-main">
-        <section v-if="activeMode === 'borrow'" class="portal-section">
+      <main class="portal-main" :inert="!!borrowDialog">
+        <section v-if="activeMode === 'borrow'" class="portal-section" :class="panelMotion">
           <!-- 详情固定覆盖列表，根页面滚动位置始终不变，返回时直接揭示原位置。 -->
           <!-- PC 端直接切换详情节点，移动端保留详情层过渡，避免返回时两套内容叠加。 -->
           <transition name="portal-detail-slide" :css="isMobileDetailLayout()" @after-leave="finishCloseDevice">
             <div v-if="selectedDeviceId" key="detail" class="portal-detail-view">
-              <button class="portal-back" @click="closeDevice"><span aria-hidden="true">←</span> 返回</button>
+              <button class="portal-back" @click="closeDevice"><UiIcon name="back" />返回设备列表</button>
 
               <div v-if="detailLoading && !device" class="portal-loading">正在加载设备信息…</div>
               <div v-else-if="noDevice" class="portal-empty">
@@ -93,77 +87,62 @@ const BorrowPage = {
                   </div>
 
                   <template v-else>
-                    <!-- 操作按钮沿用 Motion 示例的明显悬停/按压比例，方便直接观察交互效果。 -->
-                    <MotionButton type="button" class="btn btn--primary btn--full btn--lg" @click="showBorrowForm = true"
-                      :whileHover="prefersReducedMotion ? {} : { scale: 1.03 }"
-                      :whilePress="prefersReducedMotion ? {} : { scale: 0.98 }"
-                      :transition="{ duration: 0.28, scale: { type: 'spring', visualDuration: 0.28, bounce: 0.35 } }">填写信息并借用</MotionButton>
-                    <MotionButton type="button" class="btn btn--ghost btn--full btn--lg portal-detail__cart" :class="{ 'portal-detail__cart--active': isInCart(device.id) }" @click="toggleCartDevice(device)"
-                      :whileHover="prefersReducedMotion ? {} : { scale: 1.03 }"
-                      :whilePress="prefersReducedMotion ? {} : { scale: 0.98 }"
-                      :transition="{ duration: 0.28, scale: { type: 'spring', visualDuration: 0.28, bounce: 0.35 } }">
+                    <!-- 详情操作保持稳定，避免按压时改变尺寸。 -->
+                    <button type="button" class="btn btn--primary btn--full btn--lg" @click="showBorrowForm = true">填写信息并借用</button>
+                    <button type="button" class="btn btn--ghost btn--full btn--lg portal-detail__cart" :class="{ 'portal-detail__cart--active': isInCart(device.id) }" @click="toggleCartDevice(device)">
                       {{ isInCart(device.id) ? '已加入借用清单（点击移除）' : '加入借用清单' }}
-                    </MotionButton>
+                    </button>
                   </template>
                 </div>
               </MotionArticle>
             </div>
           </transition>
 
-            <div class="portal-device-list-view" :class="{ 'portal-device-list-view--covered': selectedDeviceId }" :aria-hidden="selectedDeviceId ? 'true' : null">
-              <div class="portal-search-bar">
-                <input class="portal-search" v-model.trim="searchQuery" placeholder="搜索设备名称或型号…" />
-              </div>
-              <div class="portal-chips">
-                <button class="portal-chip" :class="{ 'portal-chip--active': activeCategory === '' }" @click="activeCategory = ''">全部</button>
-                <button v-for="cat in categories" :key="cat.id" class="portal-chip" :class="{ 'portal-chip--active': activeCategory === cat.id }" @click="activeCategory = cat.id">{{ cat.name }}</button>
-              </div>
-              <div class="portal-section__heading">
-                <div>
-                  <h2>可借设备</h2>
-                  <p>仅显示当前在线且无人借用的设备</p>
-                </div>
-                <transition name="portal-count" mode="out-in">
-                  <span v-if="!loadingDevices" :key="filteredDevices.length" class="portal-count">{{ filteredDevices.length }} 台</span>
-                </transition>
-              </div>
+          <div class="portal-device-list-view" :class="{ 'portal-device-list-view--covered': selectedDeviceId }" :aria-hidden="selectedDeviceId ? 'true' : null">
+            <CatalogTools title="可借设备" unit="台" :count="loadingDevices || listFailed ? null : filteredDevices.length"
+              placeholder="搜索设备名称、型号或位置" v-model:query="searchQuery" v-model:list="listView"
+              :categories="deviceFilters" v-model:category="activeCategory">
+              <button class="btn btn--ghost btn--sm portal-other-device-entry" type="button" @click="showOtherBorrowForm = true">
+                <UiIcon name="plus" />借用其他设备
+              </button>
+            </CatalogTools>
 
-              <div v-if="loadingDevices" class="portal-loading">正在加载可借设备…</div>
-              <div v-else-if="filteredDevices.length === 0" class="portal-empty">
-                <h2>暂时没有可借设备</h2>
-                <p>设备可能正在使用或维修中，请稍后再来看看。</p>
-              </div>
-              <div v-else class="portal-device-list portal-device-list--waterfall">
-                <!-- 按响应式列数轮流分配设备，保证前两台在移动端分别进入左右列。 -->
-                <div v-for="column in deviceColumns" :key="'device-column-' + column.id" class="portal-device-list__column">
-                  <!-- 卡片滚动结构抽到 TSX，保留现有数据和图片事件，只改变动效表达方式。 -->
-                  <MotionDeviceCard
-                    v-for="entry in column.items"
-                    :key="entry.item.id"
-                    :entry="entry"
-                    :in-cart="isInCart(entry.item.id)"
-                    :prefers-reduced-motion="prefersReducedMotion"
-                    :presentation="getDeviceCardPresentation(entry.item)"
-                    @open-device="openDevice"
-                    @toggle-cart="toggleCartDevice"
-                    @image-load="handleCardImageLoad"
-                    @image-error="handleCardImageError"
-                  />
-                </div>
+            <div v-if="loadingDevices" class="portal-loading" role="status">正在加载可借设备…</div>
+            <div v-else-if="listFailed" class="portal-empty" role="alert">
+              <h2>设备列表加载失败</h2>
+              <button class="btn btn--ghost btn--sm" @click="loadAvailableDevices">重新加载</button>
+            </div>
+            <div v-else-if="!availableDevices.length" class="portal-empty" role="status">
+              <UiIcon name="box" />
+              <h2>暂时没有可借设备</h2>
+              <p>设备可能正在使用或维修中，请稍后再来看看。</p>
+            </div>
+            <div v-else-if="!filteredDevices.length" class="portal-empty" role="status">
+              <UiIcon name="search" />
+              <h2>没有符合条件的设备</h2>
+              <button class="btn btn--ghost btn--sm" @click="searchQuery = ''; activeCategory = ''">清除筛选</button>
+            </div>
+            <div v-else class="portal-device-list portal-device-list--waterfall" ref="catalogRoot" :class="{ 'catalog-list': listView }">
+              <!-- 按响应式列数轮流分配设备，保证前两台在移动端分别进入左右列。 -->
+              <div v-for="column in deviceColumns" :key="'device-column-' + column.id" class="portal-device-list__column">
+                <!-- 图片和标题均可进入详情，清单操作独立。 -->
+                <MotionDeviceCard
+                  v-for="entry in column.items"
+                  :key="entry.item.id"
+                  :entry="entry"
+                  :in-cart="isInCart(entry.item.id)"
+                  :presentation="getDeviceCardPresentation(entry.item)"
+                  @open-device="openDevice"
+                  @toggle-cart="toggleCartDevice"
+                  @image-load="handleCardImageLoad"
+                  @image-error="handleCardImageError"
+                />
               </div>
             </div>
-            <!-- 其他设备入口：库存未录入时也直接创建普通借用记录。 -->
-            <section v-if="!selectedDeviceId" class="portal-other-device-entry" aria-labelledby="other-device-entry-title">
-              <div>
-                <p class="portal-other-device-entry__eyebrow">没找到要借的设备？</p>
-                <h2 id="other-device-entry-title">借用其他设备</h2>
-                <p>管理员还没来得及录入的设备，也可以先填写名称借用。</p>
-              </div>
-              <button class="btn btn--ghost btn--sm" type="button" @click="showOtherBorrowForm = true">填写设备名称</button>
-            </section>
+          </div>
         </section>
 
-        <section v-else class="portal-section">
+        <section v-else class="portal-section" :class="panelMotion">
           <section class="portal-visitor-records" aria-label="本浏览器借用记录">
             <div class="portal-section__heading"><h2>本浏览器的借用记录</h2><button type="button" class="btn btn--ghost btn--sm" @click="loadVisitorRecords">刷新</button></div>
             <p>自动记住此浏览器借用的设备，归还仍需在下方核对姓名和手机号。</p>
@@ -173,19 +152,18 @@ const BorrowPage = {
               <span>{{record.returnedAt?'已归还':'待归还'}}</span>
             </article>
           </section>
-          <div class="portal-section__heading portal-section__heading--stack">
-            <h2>查询待归还设备</h2>
-            <p>请输入借用时填写的完整手机号和姓名，只会显示你的借用记录。</p>
-          </div>
-
           <div class="portal-lookup">
-            <div class="form-group">
-              <label>姓名 <span class="required">*</span></label>
-              <input v-model.trim="returnLookup.borrowerName" class="input" autocomplete="name" placeholder="请输入借用人姓名" />
+            <div class="portal-section__heading portal-section__heading--stack">
+              <h2>查询待归还设备</h2>
+              <p>填写借用时的姓名和手机号，查看你待归还的设备。</p>
             </div>
             <div class="form-group">
-              <label>完整手机号 <span class="required">*</span></label>
-              <input v-model.trim="returnLookup.borrowerPhone" class="input" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="请输入 11 位手机号" @keyup.enter="lookupReturns" />
+              <label for="return-name">姓名 <span class="required">*</span></label>
+              <input id="return-name" v-model.trim="returnLookup.borrowerName" class="input" autocomplete="name" placeholder="请输入借用人姓名" />
+            </div>
+            <div class="form-group">
+              <label for="return-phone">完整手机号 <span class="required">*</span></label>
+              <input id="return-phone" v-model.trim="returnLookup.borrowerPhone" class="input" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="请输入 11 位手机号" @keyup.enter="lookupReturns" />
             </div>
             <button class="btn btn--primary btn--full btn--lg" :disabled="submitting" @click="lookupReturns">
               {{ submitting ? '查询中…' : '查询待归还设备' }}
@@ -199,7 +177,7 @@ const BorrowPage = {
 
           <transition-group v-else-if="returnResults.length" name="portal-return" tag="div" class="portal-return-list">
             <!-- 批量归还：备注一致时勾选多台统一归还；备注不同请各自单独填写归还。 -->
-            <div class="portal-return-batch">
+            <div key="batch" class="portal-return-batch">
               <div class="portal-return-batch__head">
                 <label class="portal-check">
                   <input type="checkbox" :checked="returnSelectedCount === returnResults.length && returnResults.length > 0" @change="toggleSelectAllReturns" />
@@ -208,8 +186,8 @@ const BorrowPage = {
                 <span class="portal-return-batch__count">已选 {{ returnSelectedCount }} 台</span>
               </div>
               <div v-if="returnSelectedCount" class="form-group">
-                <label>统一归还备注（可选）</label>
-                <input v-model.trim="batchReturnNotes" class="input" placeholder="所选设备共用此备注；各台备注不同请单独归还" />
+                <label for="batch-return-notes">统一归还备注（可选）</label>
+                <input id="batch-return-notes" v-model.trim="batchReturnNotes" class="input" placeholder="所选设备共用此备注；各台备注不同请单独归还" />
               </div>
               <button v-if="returnSelectedCount" class="btn btn--success btn--full btn--lg" :disabled="submitting || !returnToken" @click="doBatchReturn">
                 {{ submitting ? '归还中…' : '批量归还所选 ' + returnSelectedCount + ' 台' }}
@@ -232,8 +210,8 @@ const BorrowPage = {
                 </label>
               </div>
               <div class="form-group">
-                <label>归还备注（可选）</label>
-                <textarea v-model="returnNotes[record.recordId]" class="input textarea" rows="2" placeholder="可填写设备当前状况" :disabled="!!returnSelected[record.recordId]" :class="{ 'input--disabled': returnSelected[record.recordId] }"></textarea>
+                <label :for="'notes-' + record.recordId">归还备注（可选）</label>
+                <textarea :id="'notes-' + record.recordId" v-model="returnNotes[record.recordId]" class="input textarea" rows="2" placeholder="可填写设备当前状况" :disabled="!!returnSelected[record.recordId]" :class="{ 'input--disabled': returnSelected[record.recordId] }"></textarea>
               </div>
               <button class="btn btn--success btn--full btn--lg" :disabled="returningRecordId === record.recordId || !!returnSelected[record.recordId]" @click="doReturn(record)">
                 {{ returningRecordId === record.recordId ? '归还中…' : (returnSelected[record.recordId] ? '已加入批量归还' : '确认归还') }}
@@ -251,6 +229,7 @@ const BorrowPage = {
             :animate="prefersReducedMotion ? {} : { opacity: 1, y: 0 }"
             :exit="prefersReducedMotion ? {} : { opacity: 0, y: -8 }"
             :transition="{ duration: 0.18, ease: 'easeOut' }">
+            <SuccessBurst v-if="actionFeedback.burst" :key="actionFeedback.burst" />
             <span class="portal-feedback__mark" aria-hidden="true">{{ actionFeedback.type === 'success' ? '✓' : actionFeedback.type === 'warning' ? '!' : '×' }}</span>
             <span class="portal-feedback__copy">
               <strong>{{ actionFeedback.title }}</strong>
@@ -262,158 +241,75 @@ const BorrowPage = {
         </AnimatePresence>
       </div>
 
-      <div v-if="showBorrowForm && device" class="modal-overlay" @click.self="showBorrowForm = false">
-        <div class="modal">
+      <!-- 三种借用方式共享字段、键盘操作和布局，仍分别提交到原有接口。 -->
+      <Transition name="service-dialog">
+      <div v-if="borrowDialog" class="modal-overlay" @click.self="closeBorrowDialog" @keydown.esc="closeBorrowDialog">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="borrow-title" aria-describedby="borrow-tip">
           <div class="modal-header">
-            <div><h2>借用 {{ device.name }}</h2><p class="modal-tip">请填写真实信息，方便管理员联系。</p></div>
-            <button class="modal-close" aria-label="关闭" @click="showBorrowForm = false">✕</button>
+            <div>
+              <h2 id="borrow-title">{{ borrowDialog.title }}</h2>
+              <p id="borrow-tip" class="modal-tip">{{ borrowDialog.tip }}</p>
+            </div>
+            <button class="modal-close" type="button" aria-label="关闭" @click="closeBorrowDialog"><UiIcon name="close" /></button>
           </div>
           <div class="modal-body">
-            <div class="form-group">
-              <label>姓名 <span class="required">*</span></label>
-              <input v-model.trim="form.borrowerName" class="input" autocomplete="name" placeholder="请输入你的姓名" />
-            </div>
-            <div class="form-group">
-              <label>学号 / 工号</label>
-              <input v-model.trim="form.borrowerId" class="input" placeholder="选填" />
-            </div>
-            <div class="form-group">
-              <label>完整手机号 <span class="required">*</span></label>
-              <input v-model.trim="form.borrowerPhone" class="input" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="请输入 11 位手机号" />
-            </div>
-            <div class="form-group">
-              <label>专业 <span class="required">*</span></label>
-              <input v-model.trim="form.major" class="input" placeholder="如：网络空间安全" />
-            </div>
-            <div class="form-group">
-              <label>用途 <span class="required">*</span></label>
-              <textarea v-model.trim="form.purpose" class="input textarea" rows="3" placeholder="请说明本次借用用途"></textarea>
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button class="btn btn--ghost btn--lg" @click="showBorrowForm = false">取消</button>
-            <button class="btn btn--primary btn--lg" :disabled="submitting" @click="doBorrow">{{ submitting ? '提交中…' : '确认借用' }}</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 批量借用弹窗：多台设备共用一份借用信息，只填一次表单。 -->
-      <div v-if="showBatchBorrowForm && borrowCart.length" class="modal-overlay portal-batch-modal" @click.self="showBatchBorrowForm = false">
-        <div class="modal">
-          <div class="modal-header">
-            <div><h2>批量借用 {{ borrowCart.length }} 台设备</h2><p class="modal-tip">以下设备将使用同一份借用信息，请填写真实信息。</p></div>
-            <button class="modal-close" aria-label="关闭" @click="showBatchBorrowForm = false">✕</button>
-          </div>
-          <div class="modal-body">
-            <div class="portal-batch-list">
+            <div v-if="showBatchBorrowForm" class="portal-batch-list">
               <span v-for="item in borrowCart" :key="item.id" class="portal-batch-chip">{{ item.name }}<small>{{ item.model }}</small></span>
             </div>
-            <div class="form-group">
-              <label>姓名 <span class="required">*</span></label>
-              <input v-model.trim="form.borrowerName" class="input" autocomplete="name" placeholder="请输入你的姓名" />
+            <label v-if="showOtherBorrowForm" class="form-group">
+              <span>设备名称 <span class="required">*</span></span>
+              <input v-model.trim="form.otherDeviceName" class="input" maxlength="100" placeholder="如：无线领夹麦克风" required />
+            </label>
+            <div class="borrow-fields">
+              <label class="form-group">
+                <span>姓名 <span class="required">*</span></span>
+                <input v-model.trim="form.borrowerName" class="input" autocomplete="name" placeholder="请输入你的姓名" required />
+              </label>
+              <label class="form-group">
+                <span>学号 / 工号</span>
+                <input v-model.trim="form.borrowerId" class="input" placeholder="选填" />
+              </label>
+              <label class="form-group">
+                <span>完整手机号 <span class="required">*</span></span>
+                <input v-model.trim="form.borrowerPhone" class="input" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="请输入 11 位手机号" required />
+              </label>
+              <label class="form-group">
+                <span>专业 <span class="required">*</span></span>
+                <input v-model.trim="form.major" class="input" placeholder="如：网络空间安全" required />
+              </label>
             </div>
-            <div class="form-group">
-              <label>学号 / 工号</label>
-              <input v-model.trim="form.borrowerId" class="input" placeholder="选填" />
-            </div>
-            <div class="form-group">
-              <label>完整手机号 <span class="required">*</span></label>
-              <input v-model.trim="form.borrowerPhone" class="input" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="请输入 11 位手机号" />
-            </div>
-            <div class="form-group">
-              <label>专业 <span class="required">*</span></label>
-              <input v-model.trim="form.major" class="input" placeholder="如：网络空间安全" />
-            </div>
-            <div class="form-group">
-              <label>用途 <span class="required">*</span></label>
-              <textarea v-model.trim="form.purpose" class="input textarea" rows="3" placeholder="请说明本次借用用途"></textarea>
-            </div>
+            <label class="form-group">
+              <span>用途 <span class="required">*</span></span>
+              <textarea v-model.trim="form.purpose" class="input textarea" rows="3" placeholder="请说明本次借用用途" required></textarea>
+            </label>
           </div>
           <div class="modal-footer">
-            <button class="btn btn--ghost btn--lg" @click="showBatchBorrowForm = false">取消</button>
-            <button class="btn btn--primary btn--lg" :disabled="submitting" @click="doBatchBorrow">{{ submitting ? '提交中…' : '确认借用' }}</button>
+            <button class="btn btn--ghost btn--lg" type="button" @click="closeBorrowDialog">取消</button>
+            <button class="btn btn--primary btn--lg" type="button" :disabled="submitting" @click="borrowDialog.submit()">{{ submitting ? '提交中…' : '确认借用' }}</button>
           </div>
         </div>
       </div>
 
-      <!-- 其他设备借用弹窗：沿用普通借用信息，并把设备名称一并写入 records.json。 -->
-      <div v-if="showOtherBorrowForm" class="modal-overlay" @click.self="showOtherBorrowForm = false">
-        <div class="modal">
-          <div class="modal-header">
-            <div><h2>借用其他设备</h2><p class="modal-tip">请填写设备名称和真实借用信息，管理员会看到这条普通借用记录。</p></div>
-            <button class="modal-close" type="button" aria-label="关闭" @click="showOtherBorrowForm = false">✕</button>
-          </div>
-          <div class="modal-body">
-            <div class="form-group">
-              <label>设备名称 <span class="required">*</span></label>
-              <input v-model.trim="form.otherDeviceName" class="input" maxlength="100" placeholder="如：无线领夹麦克风" />
-            </div>
-            <div class="form-group">
-              <label>姓名 <span class="required">*</span></label>
-              <input v-model.trim="form.borrowerName" class="input" autocomplete="name" placeholder="请输入你的姓名" />
-            </div>
-            <div class="form-group">
-              <label>学号 / 工号</label>
-              <input v-model.trim="form.borrowerId" class="input" placeholder="选填" />
-            </div>
-            <div class="form-group">
-              <label>完整手机号 <span class="required">*</span></label>
-              <input v-model.trim="form.borrowerPhone" class="input" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="请输入 11 位手机号" />
-            </div>
-            <div class="form-group">
-              <label>专业 <span class="required">*</span></label>
-              <input v-model.trim="form.major" class="input" placeholder="如：网络空间安全" />
-            </div>
-            <div class="form-group">
-              <label>用途 <span class="required">*</span></label>
-              <textarea v-model.trim="form.purpose" class="input textarea" rows="3" placeholder="请说明本次借用用途"></textarea>
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button class="btn btn--ghost btn--lg" type="button" @click="showOtherBorrowForm = false">取消</button>
-            <button class="btn btn--primary btn--lg" type="button" :disabled="submitting" @click="doOtherBorrow">{{ submitting ? '提交中…' : '确认借用' }}</button>
-          </div>
-        </div>
-      </div>
+      </Transition>
 
-      <!-- 借用清单浮层：选中多台设备后统一填写借用信息。 -->
-      <div v-if="borrowCart.length" class="portal-cart">
-        <div v-if="showBorrowCart" class="portal-cart__panel">
-          <div class="portal-cart__panel-header">
-            <strong>借用清单（{{ borrowCart.length }}/{{ MAX_BATCH_BORROW }}）</strong>
-            <button class="portal-cart__clear" @click="clearBorrowCart">清空</button>
-          </div>
-          <ul class="portal-cart__items">
-            <li v-for="item in borrowCart" :key="item.id">
-              <span class="portal-cart__name">{{ item.name }}<small v-if="item.model">{{ item.model }}</small></span>
-              <button class="portal-cart__remove" :aria-label="'移除 ' + item.name" @click="toggleCartDevice(item)">✕</button>
-            </li>
-          </ul>
-          <button class="btn btn--primary btn--full btn--lg" @click="openBatchBorrowForm">统一填写信息并借用</button>
-        </div>
-        <button class="portal-cart__bar" @click="showBorrowCart = !showBorrowCart" :aria-expanded="showBorrowCart ? 'true' : 'false'">
-          <span><transition name="portal-cart-count" mode="out-in"><span :key="borrowCart.length">已选 {{ borrowCart.length }} 台设备待借用</span></transition></span>
-          <strong>{{ showBorrowCart ? '收起' : '统一填写借用 ›' }}</strong>
-        </button>
-      </div>
+      <!-- 选中多台设备后统一填写借用信息。 -->
+      <Transition name="cart-dock" appear>
+        <CatalogCart v-if="activeMode === 'borrow' && !selectedDeviceId && borrowCart.length" :inert="!!borrowDialog"
+          v-model:open="showBorrowCart" :summary="'借用清单 · '+borrowCart.length+' 台'" :title="'设备清单（'+borrowCart.length+'/'+MAX_BATCH_BORROW+'）'"
+          action="统一填写信息并借用" @clear="clearBorrowCart" @proceed="openBatchBorrowForm">
+          <li v-for="item in borrowCart" :key="item.id">
+            <span class="portal-cart__name">{{ item.name }}<small v-if="item.model">{{ item.model }}</small></span>
+            <button type="button" class="portal-cart__remove" :aria-label="'移除 ' + item.name" @click="toggleCartDevice(item)"><UiIcon name="close" /></button>
+          </li>
+        </CatalogCart>
+      </Transition>
 
-      <footer class="page-footer">
-        <div>暨南大学网络空间安全学院 · 设备借还系统</div>
-        <div class="page-footer__hitokoto">
-          <a class="page-footer__hitokoto-link" :href="hitokotoUrl || null" target="_blank" rel="noopener noreferrer" :aria-label="hitokotoText">{{ hitokotoText }}<span v-if="isHitokotoTyping" class="page-footer__hitokoto-cursor" aria-hidden="true"></span></a>
-        </div>
-        <!-- 备案号与运行时长合并为一行底栏元信息，减少页脚视觉占用。 -->
-        <div class="page-footer__meta">
-          <a v-if="filingNumber" class="page-footer__filing-link" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{{ filingNumber }}</a>
-          <span v-if="filingNumber" class="page-footer__meta-separator" aria-hidden="true">·</span>
-          <span class="page-footer__runtime">{{ siteRuntime }}</span>
-        </div>
-      </footer>
+      <SiteFooter section="设备借还" :inert="!!borrowDialog" />
     </div>
   `,
 
   setup() {
-    const { filingNumber, siteRuntime, hitokotoText, hitokotoUrl, isHitokotoTyping } = useSiteFooter();
+    const listView = useListView();
     // Motion 自动读取系统减少动态效果设置，所有新增动效在该模式下保持静态。
     const prefersReducedMotion = useReducedMotion();
     const initialDeviceId = new URLSearchParams(window.location.search).get('id');
@@ -427,11 +323,12 @@ const BorrowPage = {
     Vue.watch(activeCategory, value=>savePreference('deviceCategory',value));
     const categories = Vue.ref([]);
     const devicePresentation = useDevicePresentation(categories);
+    const deviceFilters = Vue.computed(() => [{ id: '', name: '全部' }, ...categories.value]);
     const filteredDevices = Vue.computed(() => {
       let list = availableDevices.value;
       if (searchQuery.value) {
-        const q = searchQuery.value.toLowerCase();
-        list = list.filter(d => d.name.toLowerCase().includes(q) || d.model.toLowerCase().includes(q));
+        const q = searchQuery.value.trim().toLowerCase();
+        list = list.filter(d => [d.name, d.model, d.location].some(field => field?.toLowerCase().includes(q)));
       }
       if (activeCategory.value) {
         list = list.filter(d => (d.category || 'cat-other') === activeCategory.value);
@@ -439,6 +336,8 @@ const BorrowPage = {
       return list;
     });
     // 按顺序轮流分配到响应式列，少量设备也能横向填充瀑布流。
+    const catalogRoot = useCatalogMotion(filteredDevices, listView);
+    const panelMotion = Vue.ref('');
     const waterfallColumnCount = Vue.ref(getWaterfallColumnCount());
     const updateWaterfallColumnCount = () => {
       const nextColumnCount = getWaterfallColumnCount();
@@ -447,7 +346,8 @@ const BorrowPage = {
     const deviceColumns = Vue.computed(() => {
       const devices = filteredDevices.value;
       if (!devices.length) return [];
-      const columnCount = Math.min(waterfallColumnCount.value, devices.length);
+      // 即使只匹配一台，仍保留原列宽，避免单张照片突然占满整页。
+      const columnCount = listView.value ? 1 : waterfallColumnCount.value;
       const columns = Array.from({ length: columnCount }, (_, id) => ({ id, items: [] }));
       devices.forEach((item, index) => {
         const columnIndex = index % columnCount;
@@ -455,7 +355,8 @@ const BorrowPage = {
       });
       return columns;
     });
-    const loadingDevices = Vue.ref(false);
+    const loadingDevices = Vue.ref(true);
+    const listFailed = Vue.ref(false);
     const selectedDeviceId = Vue.ref(initialDeviceId || '');
     // 列表始终保留在原生文档流中，桌面详情关闭后恢复进入前的滚动位置。
     const lastSelectedDeviceId = Vue.ref('');
@@ -486,6 +387,39 @@ const BorrowPage = {
       MAX_BATCH_BORROW, borrowCart, showBorrowCart, showBatchBorrowForm,
       isInCart, clearBorrowCart, openBatchBorrowForm
     } = borrowCartState;
+    let cartRestored = false;
+    Vue.watch(borrowCart, items => saveSelection('devices', items), { deep: true });
+    // 标题与提交动作始终成对出现，关闭表单不重置已填信息或清单。
+    const borrowDialog = Vue.computed(() => {
+      if (showBatchBorrowForm.value && borrowCart.length) {
+        return { title: '批量借用 ' + borrowCart.length + ' 台设备', tip: '以下设备共用一份借用信息。', submit: doBatchBorrow };
+      }
+      if (showOtherBorrowForm.value) {
+        return { title: '借用其他设备', tip: '设备还未录入系统时，可填写设备名称登记借用。', submit: doOtherBorrow };
+      }
+      if (showBorrowForm.value && device.value) {
+        return { title: '借用 ' + device.value.name, tip: '请填写真实信息，方便管理员联系。', submit: doBorrow };
+      }
+      return null;
+    });
+
+    function closeBorrowDialog() {
+      showBatchBorrowForm.value = false;
+      showBorrowForm.value = false;
+      showOtherBorrowForm.value = false;
+    }
+
+    // 弹窗打开时聚焦首个字段，关闭时尽量回到触发按钮。
+    let dialogTrigger;
+    Vue.watch(() => !!borrowDialog.value, open => {
+      if (open) dialogTrigger = document.activeElement;
+      Vue.nextTick(() => {
+        if (open) document.querySelector('.portal-page .modal input')?.focus({ preventScroll: true });
+        else if (dialogTrigger?.isConnected) dialogTrigger.focus({ preventScroll: true });
+        else document.querySelector('.portal-cart__bar')?.focus({ preventScroll: true });
+      });
+    });
+
     // 借还成功提示只保存在当前页面，并在组件卸载时清理自动消失计时器。
     const actionFeedback = Vue.ref(null);
     let feedbackTimerId = null;
@@ -497,9 +431,10 @@ const BorrowPage = {
       actionFeedback.value = null;
     }
 
-    function showActionFeedback(title, detail = '', type = 'success', action = null) {
+    let burstId = 0;
+    function showActionFeedback(title, detail = '', type = 'success', action = null, celebrate = false) {
       clearActionFeedback();
-      actionFeedback.value = { title, detail, type, action };
+      actionFeedback.value = { title, detail, type, action, burst: celebrate && type === 'success' ? ++burstId : 0 };
       feedbackTimerId = window.setTimeout(clearActionFeedback, 4200);
     }
 
@@ -519,15 +454,31 @@ const BorrowPage = {
       return item.status === 'borrowed' ? 'portal-status--borrowed' : 'portal-status--available';
     }
 
+    // 仅展示最近一次刷新结果，区分请求失败和确实没有库存。
+    let listRequestId = 0;
     async function loadAvailableDevices() {
-      loadingDevices.value = true;
+      const requestId = ++listRequestId;
+      loadingDevices.value = !availableDevices.value.length;
+      listFailed.value = false;
       try {
         const res = await apiCall('GET', '/api/devices/available');
-        availableDevices.value = res.success ? res.data : [];
-      } catch (e) {
-        availableDevices.value = [];
+        if (requestId !== listRequestId) return;
+        if (!res.success || !Array.isArray(res.data)) {
+          listFailed.value = true;
+          return;
+        }
+        availableDevices.value = res.data;
+        if (!cartRestored) {
+          cartRestored = true;
+          for (const { item } of restoreSelection('devices', res.data)) {
+            if (!isInCart(item.id)) borrowCartState.toggleCartDevice(item);
+          }
+          saveSelection('devices', borrowCart);
+        }
+      } catch {
+        if (requestId === listRequestId) listFailed.value = true;
       } finally {
-        loadingDevices.value = false;
+        if (requestId === listRequestId) loadingDevices.value = false;
       }
     }
 
@@ -557,6 +508,7 @@ const BorrowPage = {
     }
 
     function openDevice(deviceId) {
+      showBorrowCart.value = false;
       lastSelectedDeviceId.value = deviceId;
       if (!isMobileDetailLayout()) detailScrollY.value = window.scrollY;
       selectedDeviceId.value = deviceId;
@@ -597,6 +549,9 @@ const BorrowPage = {
     }
 
     function switchMode(mode) {
+      if (activeMode.value === mode && !selectedDeviceId.value) return;
+      panelMotion.value = mode === 'return' ? 'panel-next' : 'panel-previous';
+      if (window.scrollY > 80) window.scrollTo({ top: 0, behavior: 'instant' });
       // 直接切换到还设备不做历史回退，避免异步 popstate 把当前 Tab 改回借设备。
       const leavesDetailImmediately = mode === 'return' && selectedDeviceId.value;
       if (leavesDetailImmediately) {
@@ -604,8 +559,8 @@ const BorrowPage = {
         history.replaceState({}, '', '/borrow');
       }
       activeMode.value = mode;
-      showBorrowForm.value = false;
-      showOtherBorrowForm.value = false;
+      closeBorrowDialog();
+      showBorrowCart.value = false;
       if (leavesDetailImmediately) finishCloseDevice();
       if (mode === 'borrow' && !selectedDeviceId.value) loadAvailableDevices();
     }
@@ -634,7 +589,8 @@ const BorrowPage = {
           ...submittedForm
         });
         const borrowedCount = res.data?.borrowed?.length || 0;
-        const conflictNames = (res.data?.conflicts || []).map(item => item.deviceName).filter(Boolean);
+        const conflicts = res.data?.conflicts || [];
+        const conflictNames = conflicts.map(item => item.deviceName).filter(Boolean);
         if (res.success) {
           // 部分失败或请求期间新加的设备保留；只在清单全部处理完后清空个人表单。
           const borrowedDeviceIds = (res.data?.borrowed || []).map(item => item.deviceId);
@@ -642,9 +598,10 @@ const BorrowPage = {
           const formUnchanged = Object.keys(submittedForm).every(field => form[field] === submittedForm[field]);
           if (!borrowCart.length && formUnchanged) resetBorrowForm();
           showActionFeedback(
-            borrowedCount + ' 台设备已出舱',
-            conflictNames.length ? '暂时无法借用：' + conflictNames.join('、') : '请按约定时间归还设备。',
-            conflictNames.length ? 'warning' : 'success'
+            borrowedCount + ' 台设备借用成功',
+            conflicts.length ? '暂时无法借用：' + (conflictNames.join('、') || conflicts.length + ' 台设备') : '请按约定时间归还设备。',
+            conflicts.length ? 'warning' : 'success', null,
+            completedBatch(res, submittedDeviceIds, 'borrowed')
           );
         } else {
           showActionFeedback('批量借用暂未完成', conflictNames.length ? '无法借用：' + conflictNames.join('、') : (res.message || '请稍后重试'), 'error');
@@ -675,7 +632,7 @@ const BorrowPage = {
           borrowCartState.removeCartDevices([submittedDeviceId]);
           showBorrowForm.value = false;
           resetBorrowForm();
-          showActionFeedback('设备已出舱', '请按约定时间归还设备。');
+          showActionFeedback('设备借用成功', '请按约定时间归还设备。', 'success', null, true);
           await loadDevice(selectedDeviceId.value);
           await loadAvailableDevices();
         } else {
@@ -690,6 +647,7 @@ const BorrowPage = {
 
     // 其他设备仍走普通借还记录，只跳过库存设备状态更新。
     async function doOtherBorrow() {
+      if (submitting.value) return;
       if (!form.otherDeviceName || !form.borrowerName || !/^1\d{10}$/.test(form.borrowerPhone) || !form.major || !form.purpose) {
         alert('请完整填写设备名称、姓名、11 位手机号、专业和用途');
         return;
@@ -700,7 +658,7 @@ const BorrowPage = {
         if (res.success) {
           showOtherBorrowForm.value = false;
           resetBorrowForm();
-          showActionFeedback('设备借用成功', '借用记录已保存；管理员会尽快上线这台设备。');
+          showActionFeedback('设备借用成功', '借用记录已保存，管理员会尽快上线这台设备。', 'success', null, true);
         } else {
           showActionFeedback('借用暂未完成', res.message || '请稍后重试', 'error');
         }
@@ -750,12 +708,13 @@ const BorrowPage = {
           notes: returnNotes[record.recordId] || ''
         });
         if (res.success) {
+          const lastDevice = returnResults.value.length === 1 && returnResults.value[0].recordId === record.recordId;
           returnResults.value = returnResults.value.filter(item => item.recordId !== record.recordId);
           delete returnNotes[record.recordId];
           delete returnSelected[record.recordId];
           returnSearched.value = true;
+          showActionFeedback('设备已归还', lastDevice ? '当前查询的设备已全部归还。' : '归还记录已更新。', 'success', { label: '打开答案之书', href: '/answers' }, lastDevice);
           await loadAvailableDevices();
-          showActionFeedback('设备已归舱', '谢谢配合。', 'success', { label: '打开答案之书', href: '/answers' });
         } else {
           showActionFeedback('归还暂未完成', res.message || '请稍后重试', 'error');
         }
@@ -779,7 +738,8 @@ const BorrowPage = {
 
     async function doBatchReturn() {
       const ids = returnResults.value.filter(record => returnSelected[record.recordId]).map(record => record.recordId);
-      if (!ids.length || !returnToken.value) return;
+      if (!ids.length || !returnToken.value || submitting.value) return;
+      const outstandingIds = returnResults.value.map(item => item.recordId);
       submitting.value = true;
       try {
         const res = await apiCall('POST', '/api/records/return-batch', {
@@ -788,13 +748,15 @@ const BorrowPage = {
           notes: batchReturnNotes.value
         });
         const returnedCount = res.data?.returned?.length || 0;
-        const conflictNames = (res.data?.conflicts || []).map(item => item.deviceName).filter(Boolean);
+        const conflicts = res.data?.conflicts || [];
+        const conflictNames = conflicts.map(item => item.deviceName).filter(Boolean);
         if (res.success) {
           showActionFeedback(
-            returnedCount + ' 台设备已归舱',
-            conflictNames.length ? '暂时无法归还：' + conflictNames.join('、') : '归还记录已更新。',
-            conflictNames.length ? 'warning' : 'success',
-            conflictNames.length ? null : { label: '打开答案之书', href: '/answers' }
+            returnedCount + ' 台设备已归还',
+            conflicts.length ? '暂时无法归还：' + (conflictNames.join('、') || conflicts.length + ' 台设备') : '归还记录已更新。',
+            conflicts.length ? 'warning' : 'success',
+            conflicts.length ? null : { label: '打开答案之书', href: '/answers' },
+            completedBatch(res, outstandingIds, 'returned')
           );
         } else {
           showActionFeedback('批量归还暂未完成', conflictNames.length ? '无法归还：' + conflictNames.join('、') : (res.message || '请稍后重试'), 'error');
@@ -817,7 +779,10 @@ const BorrowPage = {
 
 
     function handlePopState() {
+      if (!/^\/borrow\/?$/.test(window.location.pathname)) return;
       const deviceId = new URLSearchParams(window.location.search).get('id');
+      closeBorrowDialog();
+      showBorrowCart.value = false;
       activeMode.value = 'borrow';
       selectedDeviceId.value = deviceId || '';
       if (deviceId) {
@@ -826,17 +791,9 @@ const BorrowPage = {
       }
     }
 
-    let destroyBorrowFireworks = () => {};
-    let borrowFireworksUnmounted = false;
-    Vue.onMounted(async () => {
-      const canvasEl = document.querySelector('.fireworks');
-      const destroy = await loadBorrowFireworks(canvasEl);
-      if (borrowFireworksUnmounted) {
-        destroy();
-      } else {
-        destroyBorrowFireworks = destroy;
-      }
-      // 深链接详情也预载设备列表，返回时无需再次请求和重建瀑布流。
+    Vue.onMounted(() => {
+      document.title = '设备借还 · 暨南大学网络空间安全学院';
+      // 深链接也预载设备目录，返回时保留原滚动位置。
       loadAvailableDevices();
       if (selectedDeviceId.value) {
         lastSelectedDeviceId.value = selectedDeviceId.value;
@@ -844,31 +801,32 @@ const BorrowPage = {
       }
       window.addEventListener('popstate', handlePopState);
       window.addEventListener('resize', updateWaterfallColumnCount);
-      if(activeMode.value==='return') loadVisitorRecords();
-      apiCall('GET', '/api/categories').then(res => { if (res.success) categories.value = res.data; });
+      if (activeMode.value === 'return') loadVisitorRecords();
+      apiCall('GET', '/api/categories').then(res => {
+        if (res.success) categories.value = res.data;
+      }).catch(() => { categories.value = []; });
     });
     Vue.onBeforeUnmount(() => {
-      borrowFireworksUnmounted = true;
-      destroyBorrowFireworks();
       clearActionFeedback();
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('resize', updateWaterfallColumnCount);
     });
 
     return {
-      activeMode, visitorRecords, loadVisitorRecords, availableDevices, filteredDevices, deviceColumns, searchQuery, activeCategory, categories, loadingDevices, selectedDeviceId, device, currentBorrower,
+      activeMode, catalogRoot, panelMotion, visitorRecords, loadVisitorRecords, availableDevices, filteredDevices, deviceColumns, searchQuery, activeCategory, categories, loadingDevices, selectedDeviceId, device, currentBorrower,
        detailLoading, noDevice, showBorrowForm, showOtherBorrowForm, submitting, returningRecordId, returnSearched,
       returnResults, returnToken, returnNotes, form, returnLookup,
       ...devicePresentation,
        deviceStatusText, deviceStatusClass, isMobileDetailLayout, openDevice, closeDevice, finishCloseDevice, switchMode, doBorrow, doOtherBorrow,
-      lookupReturns, doReturn, formatDate, filingNumber, siteRuntime, hitokotoText, hitokotoUrl, isHitokotoTyping,
+      lookupReturns, doReturn, formatDate, listView, deviceFilters,
       MAX_BATCH_BORROW, borrowCart, showBorrowCart, showBatchBorrowForm, isInCart, toggleCartDevice, clearBorrowCart, openBatchBorrowForm, doBatchBorrow,
       returnSelected, batchReturnNotes, returnSelectedCount, toggleReturnSelect, toggleSelectAllReturns, doBatchReturn,
+      listFailed, loadAvailableDevices, borrowDialog, closeBorrowDialog,
       actionFeedback, clearActionFeedback, prefersReducedMotion
     };
   },
 
-  components: { ...borrowMotionComponents, MotionDeviceCard }
+  components: { ...borrowMotionComponents, MotionDeviceCard, UiIcon, SuccessBurst, PortalHeader, CatalogTools, CatalogCart, SiteFooter }
 };
 
 export default BorrowPage;

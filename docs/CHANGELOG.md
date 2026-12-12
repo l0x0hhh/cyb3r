@@ -27,3 +27,36 @@
 ## 2026-10-25 页面互通与物资后台优化
 
 - 为设备和物资门户添加双向页头入口；放大物资后台文字、表格与操作区域，增加分层卡片和支持减少动态效果的轻量动画。完成备份后手动增量上线，服务未重启、业务数据未变化，自动部署保持关闭。
+
+## 2026-12-12 设备与物资整合预览
+
+- 基于主分支 56da0ca 移植设备借还和统一后台改版，保留物资入口、管理分区与独立权限。独立预览库验证了临时登录、库存及记录读取，未改原库或部署。Windows 测试 265 项通过，5 项限 Linux 的测试跳过，浏览器验收待反馈。
+
+## 2026-12-12 统一借还界面
+
+- 设备与团委物资共享院徽导航、搜索、图片及列表模式和清单核对，两类选择分开暂存。取消点击彩花、滚动弹跳、物资宣传区和动态页脚。后台切换不再更换主题。仅本地验证，262 项通过，5 项 Linux 发布测试跳过，桌面和手机待维护者验收。
+- 页面与组件涉及 BorrowPage.js、MaterialsPage.js、AdminPage.js、PortalHeader.js、CatalogTools.js、CatalogCart.js、SiteFooter.js、UiIcon.js、MotionDeviceCard.tsx、borrow-motion.js 及 services/catalog-session.js。
+- 样式涉及 base.css、borrow.css、portal-links.css、materials.css、materials-public.css、materials-admin.css 和 admin-areas.css。移除 use-site-footer.js、borrow-fireworks.js、public/js/fireworks.js 和 public/js/anime.min.js。
+- 验证和说明涉及 scripts/check-materials-template.mjs、test/frontend-source.test.js、test/motion-components.test.js、docs/CURRENT_STATUS.md、docs/PROJECT_GUIDE.md 和 docs/CHANGELOG.md。
+
+## 2026-12-12 交互与液态玻璃滑块
+
+- 两个目录可直接切换。图片与列表、后台统计时段支持拖动及键盘选中。改善清单展开、卡片重排、弹窗和手机导航，完整借用或全部归还后才显示局部彩纸。仅本地预览，267 项通过，5 项 Linux 发布测试跳过，桌面与真机待验收。
+- 页面与入口位于 frontend/src/，涉及 main.js、pages/BorrowPage.js、pages/MaterialsPage.js 和 pages/AdminPage.js。
+- frontend/src/components/ 涉及 PortalHeader.js、CatalogTools.js、CatalogCart.js、MotionDeviceCard.tsx、GlassOptics.js 和 SuccessBurst.js。
+- frontend/src/services/ 涉及 catalog-motion.js、interaction-light.js 和 borrow-outcome.js。
+- frontend/src/styles/ 涉及 portal-links.css、catalog-motion.css、catalog-cart-motion.css、glass.css、admin.css 和 admin-areas.css。
+- 验证与说明涉及 scripts/check-materials-template.mjs、test/frontend-source.test.js、test/portal-motion.test.js、docs/CURRENT_STATUS.md、docs/PROJECT_GUIDE.md 和 docs/CHANGELOG.md。
+
+## 2026-12-12 字体、借还滑块和线上库存兼容
+
+- 改用系统字体，放大借还主操作，滑块移动时折射字形与图标。答案之书可原地翻页与分享。基于 f4975b2 保留线上盘点、提醒、数字直填和运行维护，修正离页清单、旧查询及录入历史异常。仅本地，273 项通过，5 项跳过，浏览器待手测。
+- 入口与页面改动包括 frontend/index.html 和 frontend/src/pages/ 下的 BorrowPage.js、MaterialsPage.js、AdminPage.js、AnswersPage.js。
+- frontend/src/ 下涉及 components/PortalHeader.js、services/catalog-motion.js、services/liquid-lens.js，以及 styles/ 中的 base.css、portal-links.css、catalog-motion.css、glass.css、answers.css、materials-public.css。
+- 验证与说明涉及 scripts/check-materials-template.mjs、test/build-config.test.js、test/frontend-source.test.js、test/portal-motion.test.js、docs/CURRENT_STATUS.md、docs/PROJECT_GUIDE.md 和 docs/CHANGELOG.md。
+- 兼容分支沿用上游已有的 backend/materials/routes.js、backend/materials/store.js、backend/operations.js、server.js、frontend/src/styles/operations-panel.css、scripts/check-unified-admin.mjs、scripts/operations-report.py、test/materials-store.test.js、test/operations.test.js 和 docs/OPERATIONS.md。上述上游文件没有本轮本地改动。
+
+## 2026-12-12 桌面借还栏宽度
+
+- 设备与物资的主操作平分剩余空间，手机布局保持原样。调整高分屏折射采样和拖动边界，增加回归检查。Windows 274 项通过，5 项 Linux 发布测试跳过。
+- 涉及 frontend/src/styles/portal-links.css、frontend/src/services/liquid-lens.js、frontend/src/services/catalog-motion.js、test/portal-motion.test.js、docs/CURRENT_STATUS.md、docs/PROJECT_GUIDE.md 和 docs/CHANGELOG.md。

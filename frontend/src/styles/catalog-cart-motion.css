@@ -1,0 +1,64 @@
+/* 清单从底栏向上揭开，只有变化的数字参与滚动，减少动态效果时直接呈现结果。 */
+.portal-cart__tray {
+  display: grid;
+  grid-template-rows: 1fr;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.portal-cart__clip {
+  min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.portal-cart__tray .portal-cart__panel { box-shadow: none; outline-offset: -3px; }
+.portal-cart__items li { overflow: hidden; }
+.portal-cart__items li[inert] { pointer-events: none; }
+.portal-cart__items li :focus-visible { outline-offset: -2px; }
+.portal-cart__spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.portal-cart__number {
+  position: relative;
+  display: inline-grid;
+  vertical-align: bottom;
+  overflow: hidden;
+}
+.portal-cart__bar[aria-expanded="true"] strong .ui-icon { transform: rotate(180deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .cart-dock-enter-active {
+    transition: opacity 160ms ease-out, transform 295ms var(--ease-travel, cubic-bezier(.26,.8,.22,1));
+  }
+  .cart-dock-leave-active {
+    transition: opacity 130ms ease-in, transform 165ms ease-in;
+  }
+  .cart-dock-enter-from, .cart-dock-leave-to {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+  .cart-tray-enter-active {
+    transition: grid-template-rows 270ms var(--ease-travel, cubic-bezier(.26,.8,.22,1)), opacity 155ms ease-out;
+  }
+  .cart-tray-leave-active {
+    transition: grid-template-rows 190ms ease-in-out, opacity 125ms 35ms ease-in;
+  }
+  .cart-tray-enter-from, .cart-tray-leave-to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  .portal-cart__bar strong .ui-icon { transition: transform 225ms var(--ease-out, cubic-bezier(.2,.75,.25,1)); }
+  .portal-cart__bar { transition: background-color 135ms ease-out; }
+  .portal-cart__bar:active { background-color: var(--brand-hover); }
+  .cart-digit-enter-active { transition: transform 205ms var(--ease-out, cubic-bezier(.2,.75,.25,1)), opacity 130ms ease-out; }
+  .cart-digit-leave-active {
+    position: absolute;
+    inset: 0;
+    transition: transform 150ms var(--ease-out, cubic-bezier(.2,.75,.25,1)), opacity 120ms ease-in;
+  }
+  .cart-digit-enter-from { transform: translateY(70%); opacity: 0; }
+  .cart-digit-leave-to { transform: translateY(-70%); opacity: 0; }
+}

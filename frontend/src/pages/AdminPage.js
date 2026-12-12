@@ -1,8 +1,10 @@
-// 管理后台：保留权限展示、表单、裁剪和工作簿流程，统一接入共享 API。
+// 后台按授权分区，超级管理员可管理账号和运行维护。保留物资页实例及抽屉和弹窗的独立过渡。
+import UiIcon from '../components/UiIcon.js';
+import { glide } from '../services/catalog-motion.js';
 import * as Vue from 'vue';
 import { useReducedMotion } from 'motion-v';
 import { apiCall } from '../services/api.js';
-import { useSiteFooter } from '../composables/use-site-footer.js';
+import SiteFooter from '../components/SiteFooter.js';
 import { formatDate } from '../utils/date.js';
 import MaterialsPage from './MaterialsPage.js';
 import '../styles/admin-areas.css';
@@ -56,91 +58,114 @@ async function loadExcelJS() {
   return module.default || module;
 }
 
+// 两端复用同一份菜单结构和计数，只接收页面已按权限筛好的分组。
+const AdminMenu = {
+  components: { UiIcon },
+  props: {
+    visibleNavigationGroups: { type: Array, required: true },
+    activeTab: { type: String, required: true },
+    activeCount: Number,
+    archivedCount: Number
+  },
+  emits: ['select'],
+  template: `
+    <nav class="admin-menu" aria-label="管理后台导航">
+      <section v-for="group in visibleNavigationGroups" :key="group.key" class="admin-menu__group">
+        <h2>{{ group.label }}</h2>
+        <button v-for="item in group.items" :key="item.key" type="button" class="admin-menu__item" :title="item.label" :aria-label="item.label" :aria-current="activeTab === item.key ? 'page' : null" :class="{ 'admin-menu__item--active': activeTab === item.key }" @click="$emit('select', item.key)">
+          <span class="admin-menu__icon" aria-hidden="true"><UiIcon :name="item.icon" /></span>
+          <span class="admin-menu__label">{{ item.label }}</span>
+          <span v-if="item.key === 'records' && activeCount" class="tab-badge">{{ activeCount }}</span>
+          <span v-if="item.key === 'archived' && archivedCount" class="tab-badge">{{ archivedCount }}</span>
+        </button>
+      </section>
+    </nav>
+  `
+};
+
 const AdminPage = {
-  components: { MaterialsPage },
+  components: { UiIcon, AdminMenu, MaterialsPage, SiteFooter },
+  directives: { glide },
   template: `
     <div class="admin-page" :class="{'admin-page--materials':isLoggedIn && activeArea==='materials'}">
       <!-- 顶部导航 -->
-      <nav class="admin-nav">
-        <div class="nav-brand">
-          <picture><source srcset="/assets/jnu-cyber-security-emblem.webp" type="image/webp" /><img class="nav-emblem" src="/assets/jnu-cyber-security-emblem.png" width="38" height="38" alt="暨南大学网络空间安全学院院徽" loading="eager" decoding="async" /></picture>
-          <div class="nav-brand__copy">
-            <span class="nav-brand__title">学院管理后台</span>
-            <small class="nav-affiliation">暨南大学网络空间安全学院</small>
+      <nav v-if="isLoggedIn" class="admin-nav" :inert="adminDrawerOpen" aria-label="账户操作">
+        <div class="admin-nav__inner">
+          <button type="button" class="admin-mobile-menu-button" aria-controls="admin-mobile-nav" :aria-expanded="adminDrawerOpen" title="打开导航" aria-label="打开导航" @click="toggleAdminDrawer"><UiIcon name="menu" /></button>
+          <div class="nav-brand">
+            <picture><source srcset="/assets/jnu-cyber-security-emblem.webp" type="image/webp" /><img class="nav-emblem" src="/assets/jnu-cyber-security-emblem.png" width="38" height="38" alt="暨南大学网络空间安全学院院徽" loading="eager" decoding="async" /></picture>
+            <div class="nav-brand__copy">
+              <span class="nav-brand__title">学院管理后台</span>
+              <small class="nav-affiliation">暨南大学网络空间安全学院</small>
+            </div>
           </div>
-        </div>
-        <div class="nav-actions">
-          <span v-if="isLoggedIn" class="nav-user">👤 {{ adminUser?.username || '管理员' }} · {{ adminUser?.role === 'super_admin' ? '超级管理员' : '管理员' }}</span>
-          <button v-if="isLoggedIn" class="btn btn--ghost btn--sm" @click="showPasswordModal = true">修改密码</button>
-          <button v-if="isLoggedIn" class="btn btn--ghost btn--sm" @click="doLogout">退出</button>
+          <div class="nav-actions">
+            <span class="nav-user"><UiIcon name="user" />{{ adminUser?.username || '管理员' }} · {{ adminUser?.role === 'super_admin' ? '超级管理员' : '管理员' }}</span>
+            <button class="btn btn--ghost btn--sm" @click="showPasswordModal = true">修改密码</button>
+            <button class="btn btn--ghost btn--sm" @click="doLogout">退出</button>
+          </div>
         </div>
       </nav>
 
       <!-- 登录 -->
       <div v-if="!isLoggedIn" class="login-card">
-        <picture><source srcset="/assets/jnu-cyber-security-emblem.webp" type="image/webp" /><img class="login-emblem" src="/assets/jnu-cyber-security-emblem.png" width="88" height="88" alt="暨南大学网络空间安全学院院徽" loading="eager" decoding="async" /></picture>
-        <h2 class="login-title">管理员登录</h2>
-        <p class="login-subtitle">暨南大学网络空间安全学院</p>
-        <div class="form-group">
-          <label>管理员账号</label>
-          <input v-model.trim="username" type="text" placeholder="请输入管理员账号" class="input" autocomplete="username" @keyup.enter="doLogin" />
+        <div class="login-brand">
+          <picture><source srcset="/assets/jnu-cyber-security-emblem.webp" type="image/webp" /><img class="login-emblem" src="/assets/jnu-cyber-security-emblem.png" width="88" height="88" alt="暨南大学网络空间安全学院院徽" loading="eager" decoding="async" /></picture>
+          <h1>学院管理后台</h1>
+          <p class="login-subtitle">暨南大学网络空间安全学院</p>
         </div>
-        <div class="form-group">
-          <label>管理密码</label>
-          <input v-model="password" type="password" placeholder="请输入管理密码" class="input" autocomplete="current-password" @keyup.enter="doLogin" />
-        </div>
-        <button class="btn btn--primary btn--full btn--lg" :disabled="submitting" @click="doLogin">
-          {{ submitting ? '验证中...' : '登 录' }}
-        </button>
-        <p v-if="loginError" class="login-error">{{ loginError }}</p>
+        <form class="login-form" @submit.prevent="doLogin">
+          <h2 class="login-title">管理员登录</h2>
+          <div class="form-group">
+            <label for="admin-account">管理员账号</label>
+            <input id="admin-account" v-model.trim="username" type="text" placeholder="请输入管理员账号" class="input" autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label for="admin-password">管理密码</label>
+            <input id="admin-password" v-model="password" type="password" placeholder="请输入管理密码" class="input" autocomplete="current-password" />
+          </div>
+          <button class="btn btn--primary btn--full btn--lg" type="submit" :disabled="submitting">
+            {{ submitting ? '验证中…' : '登录' }}
+          </button>
+          <p v-if="loginError" class="login-error" role="alert">{{ loginError }}</p>
+        </form>
       </div>
 
       <div v-else class="admin-layout">
-        <div class="admin-area-switcher" role="group" aria-label="切换管理系统">
+        <div class="admin-area-switcher" :inert="adminDrawerOpen" role="group" aria-label="切换管理系统"
+          :style="{ '--area-count': availableAreas.length, '--area-index': availableAreas.findIndex(area => area.key === activeArea) }">
           <button v-for="area in availableAreas" :key="area.key" type="button" :class="['admin-area-card', {'admin-area-card--active':activeArea===area.key}]" :aria-pressed="activeArea===area.key" @click="selectAdminArea(area.key)">
-            <span class="admin-area-card__icon" aria-hidden="true">{{area.icon}}</span><span><strong>{{area.label}}</strong><small>{{area.description}}</small></span><span class="admin-area-card__state">{{activeArea===area.key?'当前管理区':'进入管理区'}}</span>
+            <span class="admin-area-card__icon" aria-hidden="true"><UiIcon :name="area.icon" /></span><span><strong>{{area.label}}</strong><small>{{area.description}}</small></span><span class="admin-area-card__state">{{activeArea===area.key?'当前管理区':'进入管理区'}}</span>
           </button>
         </div>
         <div v-if="!visibleTabs.length" class="empty-state"><p>当前账号尚未分配管理权限，请联系超级管理员。</p></div>
-        <div class="admin-shell">
+        <div class="admin-shell" :class="{ 'admin-shell--compact': adminNavigationCollapsed }">
           <!-- 桌面端分组侧栏，移动端复用为抽屉；菜单仍由服务端权限过滤。 -->
           <aside class="admin-sidebar" :class="{ 'admin-sidebar--collapsed': adminNavigationCollapsed }">
             <div class="admin-sidebar__header">
-              <span class="admin-sidebar__eyebrow">{{activeAreaLabel}}</span>
-              <button class="admin-sidebar__collapse" type="button" title="收起导航" aria-label="收起导航" @click="toggleAdminNavigation"><span class="admin-sidebar__chevron" aria-hidden="true"></span></button>
+              <span class="admin-sidebar__eyebrow">{{ activeAreaLabel }}</span>
+              <button class="admin-sidebar__collapse" type="button" :title="adminNavigationCollapsed ? '展开导航' : '收起导航'" :aria-label="adminNavigationCollapsed ? '展开导航' : '收起导航'" :aria-expanded="!adminNavigationCollapsed" @click="toggleAdminNavigation"><span class="admin-sidebar__chevron" aria-hidden="true"></span></button>
             </div>
-            <nav class="admin-menu" aria-label="管理后台导航">
-              <section v-for="group in visibleNavigationGroups" :key="group.key" class="admin-menu__group">
-                <h2>{{ group.label }}</h2>
-                <button v-for="item in group.items" :key="item.key" type="button" class="admin-menu__item" :class="{ 'admin-menu__item--active': activeTab === item.key }" @click="selectAdminTab(item.key)">
-                  <span class="admin-menu__icon" aria-hidden="true">{{ item.icon }}</span>
-                  <span class="admin-menu__label">{{ item.label }}</span>
-                  <span v-if="item.key === 'records' && activeRecords.length" class="tab-badge">{{ activeRecords.length }}</span>
-                  <span v-if="item.key === 'archived' && archivedRecords.length" class="tab-badge">{{ archivedRecords.length }}</span>
-                </button>
-              </section>
-            </nav>
+            <AdminMenu :visible-navigation-groups="visibleNavigationGroups" :active-tab="activeTab"
+              :active-count="activeRecords.length" :archived-count="archivedRecords.length" @select="selectAdminTab" />
           </aside>
           <transition name="admin-drawer" :css="!prefersReducedMotion">
           <div v-if="adminDrawerOpen" class="admin-drawer__backdrop" @click="toggleAdminDrawer"></div>
           </transition>
-          <transition name="admin-drawer" :css="!prefersReducedMotion">
-          <aside v-if="adminDrawerOpen" class="admin-drawer" :class="{ 'admin-drawer--open': adminDrawerOpen }" aria-label="移动端导航">
-            <div class="admin-drawer__header"><strong>{{activeAreaLabel}}</strong><button type="button" class="modal-close" aria-label="关闭导航" @click="toggleAdminDrawer">×</button></div>
-            <nav class="admin-menu">
-              <section v-for="group in visibleNavigationGroups" :key="group.key" class="admin-menu__group">
-                <h2>{{ group.label }}</h2>
-                <button v-for="item in group.items" :key="item.key" type="button" class="admin-menu__item" :class="{ 'admin-menu__item--active': activeTab === item.key }" @click="selectAdminTab(item.key)"><span class="admin-menu__icon" aria-hidden="true">{{ item.icon }}</span><span class="admin-menu__label">{{ item.label }}</span></button>
-              </section>
-            </nav>
+          <transition name="admin-drawer" :css="!prefersReducedMotion" @before-leave="$event.inert = true">
+          <aside v-if="adminDrawerOpen" id="admin-mobile-nav" class="admin-drawer" role="dialog" aria-modal="true" @keydown.esc="toggleAdminDrawer" aria-label="移动端导航">
+            <div class="admin-drawer__header"><strong>{{ activeAreaLabel }}</strong><button type="button" class="modal-close" aria-label="关闭导航" @click="toggleAdminDrawer"><UiIcon name="close" /></button></div>
+            <AdminMenu :visible-navigation-groups="visibleNavigationGroups" :active-tab="activeTab"
+              :active-count="activeRecords.length" :archived-count="archivedRecords.length" @select="selectAdminTab" />
           </aside>
           </transition>
-          <div class="admin-main">
-            <button type="button" class="admin-mobile-menu-button" title="打开导航" aria-label="打开导航" @click="toggleAdminDrawer">☰</button>
+          <div class="admin-main" :inert="adminDrawerOpen">
+            <!-- 物资页内部响应 section 更新；切换其子菜单时保留当前表单、图片和数据。 -->
+            <transition name="admin-tab" :css="!prefersReducedMotion">
+            <div :key="activeArea === 'materials' ? activeArea : activeTab" class="admin-stage">
             <MaterialsPage v-if="activeArea==='materials' && visibleTabs.some(tab=>tab.key===activeTab)" embedded :section="activeTab.slice(10)" :admin-user="adminUser" @navigate="selectMaterialSection" @session-expired="expireAdminSession" />
 
         <!-- 超级管理员专属账号管理面板：普通管理员不会看到该入口。 -->
-        <transition name="admin-tab" :css="!prefersReducedMotion">
         <div v-if="activeTab === 'admin-management' && isSuperAdmin" class="tab-content">
           <section class="ops-panel" aria-labelledby="ops-title" :aria-busy="operationsLoading || operationsBusy">
             <header class="ops-header"><div><span class="ops-eyebrow">系统设置</span><h2 id="ops-title">运行维护</h2><p>监测磁盘空间，及时接收容量提醒。</p></div><span class="ops-access">仅超级管理员</span></header>
@@ -201,7 +226,6 @@ const AdminPage = {
             </article>
           </div>
         </div>
-        </transition>
 
         <!-- 设备列表 -->
         <div v-if="activeTab === 'devices'" class="tab-content">
@@ -209,10 +233,11 @@ const AdminPage = {
           <div class="section-header section-header--devices" :class="{ 'section-header--selection': selectedDeviceIds.length }">
             <div class="device-toolbar__heading">
               <h2 class="section-title">设备列表</h2>
+              <span class="device-total">{{ devices.length }} 台</span>
               <!-- 设备视图切换仅改变管理端布局，并在本机记住管理员选择。 -->
               <div class="device-view-toggle" role="group" aria-label="设备视图">
-                <button class="device-view-toggle__button" :class="{ 'device-view-toggle__button--active': deviceViewMode === 'card' }" type="button" title="卡片视图" aria-label="卡片视图" @click="setDeviceViewMode('card')">▦</button>
-                <button class="device-view-toggle__button" :class="{ 'device-view-toggle__button--active': deviceViewMode === 'list' }" type="button" title="列表视图" aria-label="列表视图" @click="setDeviceViewMode('list')">☰</button>
+                <button class="device-view-toggle__button" :class="{ 'device-view-toggle__button--active': deviceViewMode === 'card' }" type="button" title="卡片视图" aria-label="卡片视图" :aria-pressed="deviceViewMode === 'card'" @click="setDeviceViewMode('card')"><UiIcon name="grid" /></button>
+                <button class="device-view-toggle__button" :class="{ 'device-view-toggle__button--active': deviceViewMode === 'list' }" type="button" title="列表视图" aria-label="列表视图" :aria-pressed="deviceViewMode === 'list'" @click="setDeviceViewMode('list')"><UiIcon name="list" /></button>
               </div>
             </div>
 
@@ -259,38 +284,39 @@ const AdminPage = {
                   <button type="button" class="mobile-device-more__danger" @click="closeMobileDeviceTools($event); openBatchOffline()">批量下线</button>
                 </div>
               </details>
-              <button class="device-toolbar__clear" type="button" title="清空选择" aria-label="清空选择" @click="clearDeviceSelection">×</button>
+              <button class="device-toolbar__clear" type="button" title="清空选择" aria-label="清空选择" @click="clearDeviceSelection"><UiIcon name="close" /></button>
             </div>
           </div>
 
           <div v-if="devices.length === 0" class="empty-state">
-            <div class="empty-icon">📭</div>
+            <div class="empty-icon"><UiIcon name="box" /></div>
             <p>还没有设备，点击上方按钮添加吧</p>
           </div>
 
           <div v-else class="device-grid" :class="{ 'device-grid--list': deviceViewMode === 'list' }">
-            <div v-for="dev in devices" :key="dev.id" class="device-card" :class="{ 'device-card--borrowed': dev.status === 'borrowed', 'device-card--offline': dev.operationalStatus === 'offline' }">
+            <div v-for="dev in devices" :key="dev.id" class="device-card" :class="{ 'device-card--borrowed': dev.status === 'borrowed', 'device-card--offline': dev.operationalStatus === 'offline', 'device-card--selected': selectedDeviceIds.includes(dev.id) }">
               <!-- 选择状态只保存在当前页面，用于批量状态操作，不写入设备数据。 -->
               <label class="device-select" :class="{ 'device-select--checked': selectedDeviceIds.includes(dev.id) }" @click.stop>
-                <input type="checkbox" :checked="selectedDeviceIds.includes(dev.id)" @change="toggleDeviceSelection(dev.id)" />
+                <input type="checkbox" :aria-label="'选择 ' + dev.name" :checked="selectedDeviceIds.includes(dev.id)" @change="toggleDeviceSelection(dev.id)" />
                 <span>选择</span>
               </label>
               <div class="device-card-img">
               <img v-if="hasAdminImage(dev)" :src="adminImageSource(dev)" :alt="dev.name" class="device-card-img__image" :class="{ 'is-loaded': isAdminImageLoaded(adminImageSource(dev)) }" loading="lazy" decoding="async" @load="markAdminImageLoaded(adminImageSource(dev))" @error="markAdminImageFailed(adminImageSource(dev))" />
-                <div v-else class="device-card-img-placeholder">📷</div>
+                <div v-else class="device-card-img-placeholder"><UiIcon name="image" /></div>
               </div>
               <div class="device-card-body">
                 <div class="device-card-title">{{ dev.name }}</div>
                 <div class="device-card-sub">{{ dev.model }}</div>
                 <div class="device-card-meta">
-                  <span class="tag" :class="dev.status === 'borrowed' ? 'tag--danger' : 'tag--success'">
-                    {{ dev.status === 'borrowed' ? '已借出' : '可借' }}
-                  </span>
+                  <!-- 离线时仍显示借用状态，不给无法借用的设备贴上“可借”。 -->
+                  <span v-if="dev.status === 'borrowed'" class="tag tag--danger">已借出</span>
+                  <span v-else-if="dev.operationalStatus === 'offline'" class="tag tag--offline">未借出</span>
+                  <span v-else class="tag tag--success">可借</span>
                   <span class="tag" :class="dev.operationalStatus === 'offline' ? 'tag--offline' : 'tag--online'">
                     {{ dev.operationalStatus === 'offline' ? '离线' : '在线' }}
                   </span>
                 </div>
-                <div v-if="dev.location" class="device-card-location">📍 {{ dev.location }}</div>
+                <div v-if="dev.location" class="device-card-location"><UiIcon name="pin" /> {{ dev.location }}</div>
                 <div v-if="dev.operationalStatus === 'offline' && dev.offlineReason" class="device-card-reason">离线原因：{{ dev.offlineReason }}</div>
               </div>
               <div class="device-card-actions">
@@ -298,8 +324,8 @@ const AdminPage = {
                 <button class="btn btn--ghost btn--xs" :disabled="dev.status === 'borrowed' && dev.operationalStatus !== 'offline'" @click="toggleOperationalStatus(dev)">
                   {{ dev.operationalStatus === 'offline' ? '上线' : '下线' }}
                 </button>
-                <button class="btn btn--ghost btn--xs" @click="editDevice(dev)">✏️</button>
-                <button class="btn btn--ghost btn--xs btn--danger-text" @click="deleteDevice(dev)">🗑️</button>
+                <button class="btn btn--ghost btn--xs" :aria-label="'编辑 ' + dev.name" title="编辑设备" @click="editDevice(dev)"><UiIcon name="edit" /></button>
+                <button class="btn btn--ghost btn--xs btn--danger-text" :aria-label="'删除 ' + dev.name" title="删除设备" @click="deleteDevice(dev)"><UiIcon name="remove" /></button>
               </div>
             </div>
           </div>
@@ -312,10 +338,10 @@ const AdminPage = {
               <h2 class="section-title">借用记录统计</h2>
               <p class="statistics-subtitle">归档记录仍计入历史统计，永久删除的记录不再计入</p>
             </div>
-            <div class="statistics-range" role="group" aria-label="统计时间范围">
-              <button type="button" :class="{ 'statistics-range__button--active': statisticsRange === '7d' }" class="statistics-range__button" @click="setStatisticsRange('7d')">近 7 天</button>
-              <button type="button" :class="{ 'statistics-range__button--active': statisticsRange === '30d' }" class="statistics-range__button" @click="setStatisticsRange('30d')">近 30 天</button>
-              <button type="button" :class="{ 'statistics-range__button--active': statisticsRange === 'all' }" class="statistics-range__button" @click="setStatisticsRange('all')">全部</button>
+            <div class="statistics-range" v-glide.drag="statisticsRange" role="group" aria-label="统计时间范围">
+              <button type="button" :class="{ 'statistics-range__button--active': statisticsRange === '7d' }" class="statistics-range__button" :aria-pressed="statisticsRange === '7d'" @click="setStatisticsRange('7d')"><span v-if="statisticsRange === '7d'" class="choice-mark" aria-hidden="true"></span>近 7 天</button>
+              <button type="button" :class="{ 'statistics-range__button--active': statisticsRange === '30d' }" class="statistics-range__button" :aria-pressed="statisticsRange === '30d'" @click="setStatisticsRange('30d')"><span v-if="statisticsRange === '30d'" class="choice-mark" aria-hidden="true"></span>近 30 天</button>
+              <button type="button" :class="{ 'statistics-range__button--active': statisticsRange === 'all' }" class="statistics-range__button" :aria-pressed="statisticsRange === 'all'" @click="setStatisticsRange('all')"><span v-if="statisticsRange === 'all'" class="choice-mark" aria-hidden="true"></span>全部</button>
             </div>
           </div>
 
@@ -528,7 +554,7 @@ const AdminPage = {
           </div>
 
           <div v-if="activeRecords.length === 0" class="empty-state">
-            <div class="empty-icon">🎉</div>
+            <div class="empty-icon"><UiIcon name="check" /></div>
             <p>所有设备都已归还</p>
           </div>
 
@@ -539,7 +565,7 @@ const AdminPage = {
                   <input type="checkbox" :checked="selectedActiveRecordIds.includes(rec.id)" @change="toggleActiveRecordSelect(rec.id)" :aria-label="'选择归还 ' + rec.deviceName" />
                 </label>
                 <div class="record-device">
-                  <span class="record-device-icon">📋</span>
+                  <span class="record-device-icon"><UiIcon name="clipboard" /></span>
                   <div>
                     <div class="record-device-name">{{ rec.deviceName }}</div>
                     <div class="record-device-model">{{ rec.deviceModel }}</div>
@@ -556,7 +582,7 @@ const AdminPage = {
                 </div>
                 <div class="record-contact">
                   <a v-if="rec.borrowerPhone" :href="'tel:' + rec.borrowerPhone" class="record-contact-item">
-                    📞 {{ rec.borrowerPhone }}
+                    <UiIcon name="phone" /> {{ rec.borrowerPhone }}
                   </a>
                   <span v-if="rec.major" class="record-contact-item">专业：{{ rec.major }}</span>
                 </div>
@@ -586,7 +612,7 @@ const AdminPage = {
             <div v-for="rec in records" :key="rec.id" class="record-card" :class="rec.returnedAt ? 'record-card--returned' : 'record-card--active'">
               <div class="record-card-header">
                 <div class="record-device">
-                  <span class="record-device-icon">📋</span>
+                  <span class="record-device-icon"><UiIcon name="clipboard" /></span>
                   <div>
                     <div class="record-device-name">{{ rec.deviceName }}</div>
                     <div class="record-device-model">{{ rec.deviceModel }}</div>
@@ -603,7 +629,7 @@ const AdminPage = {
                   <span v-if="rec.borrowerId" class="record-person-id">{{ rec.borrowerId }}</span>
                 </div>
                 <div class="record-contact">
-                  <a v-if="rec.borrowerPhone" :href="'tel:' + rec.borrowerPhone" class="record-contact-item">📞 {{ rec.borrowerPhone }}</a>
+                  <a v-if="rec.borrowerPhone" :href="'tel:' + rec.borrowerPhone" class="record-contact-item"><UiIcon name="phone" /> {{ rec.borrowerPhone }}</a>
                   <span v-if="rec.major" class="record-contact-item">专业：{{ rec.major }}</span>
                 </div>
                 <div class="record-time">借用：{{ formatDate(rec.createdAt) }}</div>
@@ -632,7 +658,7 @@ const AdminPage = {
             <div v-for="rec in archivedRecords" :key="rec.id" class="record-card record-card--archived">
               <div class="record-card-header">
                 <div class="record-device">
-                  <span class="record-device-icon">🗄️</span>
+                  <span class="record-device-icon"><UiIcon name="archive" /></span>
                   <div>
                     <div class="record-device-name">{{ rec.deviceName }}</div>
                     <div class="record-device-model">{{ rec.deviceModel }}</div>
@@ -647,7 +673,7 @@ const AdminPage = {
                   <span v-if="rec.borrowerId" class="record-person-id">{{ rec.borrowerId }}</span>
                 </div>
                 <div class="record-contact">
-                  <a v-if="rec.borrowerPhone" :href="'tel:' + rec.borrowerPhone" class="record-contact-item">📞 {{ rec.borrowerPhone }}</a>
+                  <a v-if="rec.borrowerPhone" :href="'tel:' + rec.borrowerPhone" class="record-contact-item"><UiIcon name="phone" /> {{ rec.borrowerPhone }}</a>
                   <span v-if="rec.major" class="record-contact-item">专业：{{ rec.major }}</span>
                 </div>
                 <div class="record-time">借用：{{ formatDate(rec.createdAt) }}</div>
@@ -672,6 +698,7 @@ const AdminPage = {
           </div>
 
           <!-- 添加分类弹窗 -->
+          <transition name="admin-modal" :css="!prefersReducedMotion" @before-leave="$event.inert = true">
           <div v-if="showAddCategory" class="modal-overlay" @click.self="showAddCategory = false">
             <div class="modal">
               <div class="modal-header"><h2>添加分类</h2></div>
@@ -687,6 +714,7 @@ const AdminPage = {
               </div>
             </div>
           </div>
+          </transition>
 
           <div v-if="categories.length === 0" class="empty-state">
             <p>暂无分类</p>
@@ -718,6 +746,7 @@ const AdminPage = {
           </transition-group>
 
           <!-- 编辑分类弹窗 -->
+          <transition name="admin-modal" :css="!prefersReducedMotion" @before-leave="$event.inert = true">
           <div v-if="editingCategory" class="modal-overlay" @click.self="editingCategory = null">
             <div class="modal">
               <div class="modal-header"><h2>编辑分类</h2></div>
@@ -733,14 +762,18 @@ const AdminPage = {
               </div>
             </div>
           </div>
-      </div>
+          </transition>
+        </div>
+            </div>
+            </transition>
 
       <!-- 编辑当前借用记录弹窗 -->
+      <transition name="admin-modal" :css="!prefersReducedMotion" @before-leave="$event.inert = true">
       <div v-if="editingRecord" class="modal-overlay" @click.self="closeRecordModal">
         <div class="modal modal--lg">
           <div class="modal-header">
             <h2>修改借用信息</h2>
-            <button class="modal-close" @click="closeRecordModal">✕</button>
+            <button class="modal-close" aria-label="关闭" @click="closeRecordModal"><UiIcon name="close" /></button>
           </div>
           <div class="modal-body">
             <div class="form-group">
@@ -770,13 +803,15 @@ const AdminPage = {
           </div>
         </div>
       </div>
+      </transition>
 
       <!-- 批量导入只提交已通过前端预检的预览数据，服务端仍会完整复验。 -->
+      <transition name="admin-modal" :css="!prefersReducedMotion" @before-leave="$event.inert = true">
       <div v-if="showDeviceImport" class="modal-overlay" @click.self="closeDeviceImport">
         <div class="modal modal--import">
           <div class="modal-header">
             <h2>批量导入设备</h2>
-            <button class="modal-close" @click="closeDeviceImport">✕</button>
+            <button class="modal-close" aria-label="关闭" @click="closeDeviceImport"><UiIcon name="close" /></button>
           </div>
           <div class="modal-body">
             <input ref="deviceImportInput" type="file" accept=".xlsx" class="hidden" @change="handleDeviceImportFile" />
@@ -808,13 +843,15 @@ const AdminPage = {
           </div>
         </div>
       </div>
+      </transition>
 
       <!-- 批量下线在提交前再次展示数量和统一原因，避免误操作。 -->
+      <transition name="admin-modal" :css="!prefersReducedMotion" @before-leave="$event.inert = true">
       <div v-if="showBatchOffline" class="modal-overlay" @click.self="closeBatchOffline">
         <div class="modal">
           <div class="modal-header">
             <h2>批量{{ batchOperationalStatus === 'offline' ? '下线' : '上线' }}设备</h2>
-            <button class="modal-close" @click="closeBatchOffline">✕</button>
+            <button class="modal-close" aria-label="关闭" @click="closeBatchOffline"><UiIcon name="close" /></button>
           </div>
           <div class="modal-body">
             <p class="modal-tip">
@@ -837,13 +874,15 @@ const AdminPage = {
           </div>
         </div>
       </div>
+      </transition>
 
       <!-- 管理员批量归还：勾选多台借出记录统一备注强制归还。 -->
+      <transition name="admin-modal" :css="!prefersReducedMotion" @before-leave="$event.inert = true">
       <div v-if="showBatchForceReturn" class="modal-overlay" @click.self="closeBatchForceReturn">
         <div class="modal">
           <div class="modal-header">
             <div><h2>批量归还 {{ selectedActiveRecordIds.length }} 台设备</h2><p class="modal-tip">归还后设备将恢复为可借用状态。</p></div>
-            <button class="modal-close" aria-label="关闭" @click="closeBatchForceReturn">✕</button>
+            <button class="modal-close" aria-label="关闭" @click="closeBatchForceReturn"><UiIcon name="close" /></button>
           </div>
           <div class="modal-body">
             <div class="batch-device-summary">{{ selectedActiveRecordNames.join('、') }}</div>
@@ -859,13 +898,15 @@ const AdminPage = {
           </div>
         </div>
       </div>
+      </transition>
 
       <!-- 批量分类提交前展示设备范围和目标分类，确认后整批更新。 -->
+      <transition name="admin-modal" :css="!prefersReducedMotion" @before-leave="$event.inert = true">
       <div v-if="showBatchCategory" class="modal-overlay" @click.self="closeBatchCategory">
         <div class="modal">
           <div class="modal-header">
             <h2>批量分类设备</h2>
-            <button class="modal-close" @click="closeBatchCategory">✕</button>
+            <button class="modal-close" aria-label="关闭" @click="closeBatchCategory"><UiIcon name="close" /></button>
           </div>
           <div class="modal-body">
             <p class="modal-tip">即将修改 <strong>{{ selectedDeviceIds.length }}</strong> 台设备的分类。</p>
@@ -887,13 +928,15 @@ const AdminPage = {
           </div>
         </div>
       </div>
+      </transition>
 
       <!-- 管理员账户弹窗：新增账号和权限编辑共用一套表单。 -->
+      <transition name="admin-modal" :css="!prefersReducedMotion" @before-leave="$event.inert = true">
       <div v-if="showAdminModal" class="modal-overlay" @click.self="closeAdminModal">
         <div class="modal">
           <div class="modal-header">
             <h2>{{ editingAdmin ? '配置管理员权限' : '新增管理员' }}</h2>
-            <button class="modal-close" @click="closeAdminModal">✕</button>
+            <button class="modal-close" aria-label="关闭" @click="closeAdminModal"><UiIcon name="close" /></button>
           </div>
           <div class="modal-body">
             <div v-if="!editingAdmin" class="form-group">
@@ -923,14 +966,15 @@ const AdminPage = {
           </div>
         </div>
       </div>
+      </transition>
 
       <!-- 所有管理员都可使用修改密码功能，提交后当前会话保持有效。 -->
-      <transition name="admin-modal" :css="!prefersReducedMotion">
+      <transition name="admin-modal" :css="!prefersReducedMotion" @before-leave="$event.inert = true">
       <div v-if="showPasswordModal" class="modal-overlay" @click.self="closePasswordModal">
         <div class="modal">
           <div class="modal-header">
             <h2>修改密码</h2>
-            <button class="modal-close" @click="closePasswordModal">✕</button>
+            <button class="modal-close" aria-label="关闭" @click="closePasswordModal"><UiIcon name="close" /></button>
           </div>
           <div class="modal-body">
             <div class="form-group"><label>原密码 <span class="required">*</span></label><input v-model="passwordForm.currentPassword" type="password" class="input" autocomplete="current-password" /></div>
@@ -947,13 +991,13 @@ const AdminPage = {
 
       </transition>
 
-      <transition name="admin-device-modal" :css="!prefersReducedMotion">
+      <transition name="admin-device-modal" :css="!prefersReducedMotion" @before-leave="$event.inert = true">
       <!-- 添加/编辑设备弹窗 -->
       <div v-if="showAddDevice || showEditDevice" class="modal-overlay" @click.self="closeDeviceModal">
         <div class="modal modal--lg">
           <div class="modal-header">
             <h2>{{ editingDevice ? '编辑设备' : '添加设备' }}</h2>
-            <button class="modal-close" @click="closeDeviceModal">✕</button>
+            <button class="modal-close" aria-label="关闭" @click="closeDeviceModal"><UiIcon name="close" /></button>
           </div>
           <div class="modal-body">
             <div class="form-group">
@@ -994,7 +1038,7 @@ const AdminPage = {
                   <button type="button" class="image-crop-editor__replace btn btn--ghost btn--xs" @click.stop="triggerUpload">更换图片</button>
                 </div>
                 <div v-else class="upload-placeholder">
-                  <span class="upload-icon">📷</span>
+                  <span class="upload-icon"><UiIcon name="image" /></span>
                   <span class="upload-text">点击上传设备照片</span>
                 </div>
               </div>
@@ -1014,24 +1058,12 @@ const AdminPage = {
 
           </div>
         </div>
-        <footer class="page-footer admin-footer">
-          <div>暨南大学网络空间安全学院 · 设备管理系统</div>
-          <div class="page-footer__hitokoto">
-            <a class="page-footer__hitokoto-link" :href="hitokotoUrl || null" target="_blank" rel="noopener noreferrer" :aria-label="hitokotoText">{{ hitokotoText }}<span v-if="isHitokotoTyping" class="page-footer__hitokoto-cursor" aria-hidden="true"></span></a>
-          </div>
-          <!-- 管理端与用户端共用同一底栏元信息层级，保持入口体验一致。 -->
-          <div class="page-footer__meta">
-            <a v-if="filingNumber" class="page-footer__filing-link" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{{ filingNumber }}</a>
-            <span v-if="filingNumber" class="page-footer__meta-separator" aria-hidden="true">·</span>
-            <span class="page-footer__runtime">{{ siteRuntime }}</span>
-          </div>
-        </footer>
+        <SiteFooter class="admin-footer" section="借还管理" />
       </div>
     </div>
   `,
 
   setup() {
-    const { filingNumber, siteRuntime, hitokotoText, hitokotoUrl, isHitokotoTyping } = useSiteFooter();
     const prefersReducedMotion = useReducedMotion();
     const isLoggedIn = Vue.ref(false);
     // 登录身份由服务端返回，前端只据此展示入口，真正权限仍由后端校验。
@@ -1289,30 +1321,30 @@ const AdminPage = {
       { key: 'email-settings', label: '邮件通知' }
     ];
     const tabs = [
-      { key: 'devices', label: '设备管理', icon: '📋', permission: 'devices' },
-      { key: 'records', label: '当前借出', icon: '📤', permission: 'records' },
-      { key: 'all-records', label: '全部记录', icon: '📜', permission: 'records' },
-      { key: 'archived', label: '已归档', icon: '🗄️', permission: 'records' },
-      { key: 'materials-inventory', label: '物资库存', icon: '📦', permission: 'materials-inventory' },
-      { key: 'materials-entry', label: '新增物资', icon: '➕', permission: 'materials-inventory' },
-      { key: 'materials-loans', label: '物资借用记录', icon: '📑', permission: 'materials-records' },
-      { key: 'materials-returns', label: '归还与核销', icon: '✅', permission: 'materials-records' },
-      { key: 'materials-entries', label: '入库审核', icon: '📥', permission: 'materials-inventory' },
-      { key: 'materials-ledger', label: '物资库存流水', icon: '🔎', permission: 'materials-inventory' },
-      { key: 'categories', label: '分类管理', icon: '🏷️', permission: 'categories' },
-      { key: 'statistics', label: '借用统计', icon: '📊', permission: 'statistics' },
-      { key: 'operation-logs', label: '操作日志', icon: '🧾', permission: 'operation-logs' },
-      { key: 'email-notifications', label: '邮件通知', icon: '✉️', permission: 'email-settings' },
-      { key: 'admin-management', label: '管理员管理', icon: '👥', permission: 'admin-management' }
+      { key: 'devices', label: '设备管理', icon: 'box', permission: 'devices' },
+      { key: 'records', label: '当前借出', icon: 'borrow', permission: 'records' },
+      { key: 'all-records', label: '全部记录', icon: 'clipboard', permission: 'records' },
+      { key: 'archived', label: '已归档', icon: 'archive', permission: 'records' },
+      { key: 'materials-inventory', label: '物资库存', icon: 'box', permission: 'materials-inventory' },
+      { key: 'materials-entry', label: '新增物资', icon: 'plus', permission: 'materials-inventory' },
+      { key: 'materials-loans', label: '物资借用记录', icon: 'clipboard', permission: 'materials-records' },
+      { key: 'materials-returns', label: '归还与核销', icon: 'check', permission: 'materials-records' },
+      { key: 'materials-entries', label: '入库审核', icon: 'return', permission: 'materials-inventory' },
+      { key: 'materials-ledger', label: '物资库存流水', icon: 'history', permission: 'materials-inventory' },
+      { key: 'categories', label: '分类管理', icon: 'tag', permission: 'categories' },
+      { key: 'statistics', label: '借用统计', icon: 'chart', permission: 'statistics' },
+      { key: 'operation-logs', label: '操作日志', icon: 'history', permission: 'operation-logs' },
+      { key: 'email-notifications', label: '邮件通知', icon: 'mail', permission: 'email-settings' },
+      { key: 'admin-management', label: '管理员管理', icon: 'users', permission: 'admin-management' }
     ];
     const isSuperAdmin = Vue.computed(() => adminUser.value?.role === 'super_admin');
     const visibleTabs = Vue.computed(() => tabs.filter(tab => isSuperAdmin.value || adminUser.value?.permissions?.includes(tab.permission)));
     const areaForTab = key => key.startsWith('materials-') ? 'materials' : key === 'admin-management' ? 'accounts' : 'devices';
     const activeArea = Vue.computed(() => areaForTab(activeTab.value));
     const areas = [
-      { key:'devices', label:'设备管理', icon:'🖥️', description:'设备台账、借还与设备设置' },
-      { key:'materials', label:'物资管理', icon:'📦', description:'物资库存、入库与消耗核销' },
-      { key:'accounts', label:'账号管理', icon:'👥', description:'共用管理员账号与权限' }
+      { key:'devices', label:'设备管理', icon:'grid', description:'设备台账、借还与设备设置' },
+      { key:'materials', label:'物资管理', icon:'box', description:'物资库存、入库与消耗核销' },
+      { key:'accounts', label:'账号管理', icon:'users', description:'共用管理员账号与权限' }
     ];
     const availableAreas = Vue.computed(() => areas.filter(area => visibleTabs.value.some(tab=>areaForTab(tab.key)===area.key)));
     const activeAreaLabel = Vue.computed(() => areas.find(area=>area.key===activeArea.value)?.label || '管理后台');
@@ -1343,7 +1375,19 @@ const AdminPage = {
       localStorage.setItem('adminNavigationCollapsed', String(adminNavigationCollapsed.value));
       savePreference('adminNavigationCollapsed',adminNavigationCollapsed.value);
     }
+    // 抽屉开启后把键盘焦点移入导航，返回桌面布局时解除背景禁用状态。
     function toggleAdminDrawer() { adminDrawerOpen.value = !adminDrawerOpen.value; }
+    Vue.watch(adminDrawerOpen, open => {
+      const target = open ? '#admin-mobile-nav .modal-close' : '.admin-mobile-menu-button';
+      document.querySelector(target)?.focus({ preventScroll: true });
+    }, { flush: 'post' });
+    const closeDrawer = () => { adminDrawerOpen.value = false; };
+    let desktop;
+    Vue.onMounted(() => {
+      desktop = window.matchMedia?.('(min-width: 941px)');
+      desktop?.addEventListener?.('change', closeDrawer);
+    });
+    Vue.onBeforeUnmount(() => desktop?.removeEventListener?.('change', closeDrawer));
     function selectAdminTab(key) {
       if (!visibleTabs.value.some(tab => tab.key === key)) return;
       lastAreaTabs[activeArea.value] = activeTab.value;
@@ -1375,6 +1419,7 @@ const AdminPage = {
     let categoryDragCommitted = false;
 
     async function doLogin() {
+      if (submitting.value) return;
       if (!password.value) { loginError.value = '请输入密码'; return; }
       submitting.value = true;
       try {
@@ -2532,13 +2577,13 @@ const AdminPage = {
     });
 
     return {
-      operationsConfig,operationsRecipients,operationsMessage,operationsStatus,operationsBusy,operationsLoading,operationsReady,operationsError,operationsAction,operationsDirty,loadOperations,saveOperations,checkOperations,
       isLoggedIn, username, password, adminUser, isSuperAdmin, loginError, submitting, prefersReducedMotion, devices, records, activeRecords, archivedRecords, statistics,
+      operationsConfig,operationsRecipients,operationsMessage,operationsStatus,operationsBusy,operationsLoading,operationsReady,operationsError,operationsAction,operationsDirty,loadOperations,saveOperations,checkOperations,
           statisticsDisplay, statisticsReady, statisticsTrendAnimationKey,
       operationLogs, operationLogFilter, filteredOperationLogs,
       emailSettings, emailSettingsMessage, emailSettingsError, emailSettingsSaving, emailSettingsTesting,
       emailTemplateFields, emailPreviewEvents, emailPreviewEvent, emailSubjectInput, emailBodyInput,
-      emailTemplateErrors, emailTemplatePreview, insertEmailVariable,
+      emailTemplateLabel, emailTemplateErrors, emailTemplatePreview, insertEmailVariable,
       selectedDeviceIds, selectedDeviceNames, showBatchOffline, batchOperationalStatus, batchOfflineReason, batchOfflineError,
       showBatchCategory, batchCategoryId, batchCategoryError,
       deviceImportColumns: DEVICE_IMPORT_COLUMNS, showDeviceImport, deviceImportInput, deviceImportFileName,
@@ -2566,7 +2611,6 @@ const AdminPage = {
       showAddCategory, newCategoryName, editingCategory,
       categoryDragId, categoryDragOverId, startCategoryDrag, dragOverCategory, dropCategory, finishCategoryDrag,
       addCategory, updateCategory, deleteCategory, startEditCategory, saveEmailSettings, sendEmailTest,
-      filingNumber, siteRuntime, hitokotoText, hitokotoUrl, isHitokotoTyping
     };
   }
 };

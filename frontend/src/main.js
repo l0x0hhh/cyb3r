@@ -1,10 +1,14 @@
-// 应用入口仅装配页面、选择现有路径并挂载 Vue 运行时模板。
+// 设备与物资页共用站内历史，管理、扫码详情及外部链接仍按原入口处理。
 import * as Vue from 'vue';
 import BorrowPage from './pages/BorrowPage.js';
 import AdminPage from './pages/AdminPage.js';
 import AnswersPage from './pages/AnswersPage.js';
 import MaterialsPage from './pages/MaterialsPage.js';
 import './styles/portal-links.css';
+import './styles/catalog-motion.css';
+import './styles/glass.css';
+import { buttonRipple } from './services/interaction-light.js';
+import { enterPortal } from './services/catalog-motion.js';
 const { createApp } = Vue;
 
 // ==================== 路由 ====================
@@ -22,15 +26,32 @@ const app = createApp({
     const isAnswers = Vue.ref(isAnswersPage);
     const isMaterials = Vue.ref(isMaterialsPage);
 
-    // 监听 popstate 处理浏览器前进后退
+    function syncRoute() {
+      const p = window.location.pathname;
+      const nextMaterials = /^\/materials\/?$/.test(p);
+      const changingPortal = (isBorrow.value && nextMaterials) || (isMaterials.value && /^\/borrow\/?$/.test(p));
+      const oldMark = changingPortal && document.querySelector('.portal-switch .choice-mark')?.getBoundingClientRect();
+      isBorrow.value = p === '/borrow' || p === '/borrow/';
+      isAdmin.value = p === '/admin' || p === '/admin/' || /^\/materials\/admin\/?$/.test(p);
+      isAnswers.value = p === '/answers' || p === '/answers/';
+      isMaterials.value = nextMaterials;
+      if (changingPortal) Vue.nextTick(() => enterPortal(oldMark, nextMaterials));
+    }
+
+    Vue.provide('switchCatalog', target => {
+      history.pushState({}, '', target);
+      syncRoute();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      Vue.nextTick(() => document.querySelector('.portal-switch [aria-current]')?.focus({ preventScroll: true }));
+    });
+    const root = document.getElementById('app');
     Vue.onMounted(() => {
-      window.addEventListener('popstate', () => {
-        const p = window.location.pathname;
-        isBorrow.value = p === '/borrow' || p === '/borrow/';
-        isAdmin.value = p === '/admin' || p === '/admin/' || /^\/materials\/admin\/?$/.test(p);
-        isAnswers.value = p === '/answers' || p === '/answers/';
-        isMaterials.value = /^\/materials\/?$/.test(p);
-      });
+      window.addEventListener('popstate', syncRoute);
+      root.addEventListener('pointerdown', buttonRipple, { passive: true });
+    });
+    Vue.onBeforeUnmount(() => {
+      window.removeEventListener('popstate', syncRoute);
+      root.removeEventListener('pointerdown', buttonRipple);
     });
 
     return { isAdmin, isBorrow, isAnswers, isMaterials };

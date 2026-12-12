@@ -1,4 +1,4 @@
-// 构建与装配契约：页面独立导入，继续使用 Vue 运行时模板与原路径选择。
+// 构建契约分别核对 HTML 入口和共享样式中的校徽、字体及页面装配。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,6 +7,7 @@ const path = require('node:path');
 const projectRoot = path.resolve(__dirname, '..');
 const packageJson = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
 const indexHtml = fs.readFileSync(path.join(projectRoot, 'frontend/index.html'), 'utf8');
+const baseStyles = fs.readFileSync(path.join(projectRoot, 'frontend/src/styles/base.css'), 'utf8');
 // 本地字体清单和 WOFF2 子集必须完整、可离线访问，并且不再依赖 Google Fonts。
 const localFontCss = fs.readFileSync(path.join(projectRoot, 'public/fonts/noto-sans-sc.css'), 'utf8');
 const serverSource = fs.readFileSync(path.join(projectRoot, 'server.js'), 'utf8');
@@ -98,7 +99,8 @@ test('college branding publishes the tightly cropped emblem and a square shield 
 });
 
 test('emblem presentation follows the transparent outline without a white backing plate', () => {
-  const sharedRule = indexHtml.match(
+  assert.ok(indexHtml.includes('href="./src/styles/base.css"'));
+  const sharedRule = baseStyles.match(
     /\.portal-emblem, \.nav-emblem, \.login-emblem, \.redirect-emblem\s*\{([^}]+)\}/
   );
 
@@ -107,7 +109,7 @@ test('emblem presentation follows the transparent outline without a white backin
   assert.doesNotMatch(sharedRule[1], /background\s*:/);
   assert.doesNotMatch(sharedRule[1], /box-shadow\s*:/);
   assert.doesNotMatch(sharedRule[1], /border\s*:/);
-  assert.doesNotMatch(indexHtml, /\.(?:portal|nav|login|redirect)-emblem\s*\{[^}]*padding\s*:/g);
+  assert.doesNotMatch(baseStyles, /\.(?:portal|nav|login|redirect)-emblem\s*\{[^}]*padding\s*:/g);
 });
 
 test('server publishes the built frontend when dist exists', () => {
@@ -145,11 +147,15 @@ test('Vite uses the frontend root default entry across operating systems', () =>
   assert.doesNotMatch(viteSource, /input:\s*resolve\([^\n]*frontend\/index\.html/);
 });
 
-test('document loads Noto Sans SC from local subsets without Google Fonts CDN', () => {
-  assert.match(indexHtml, /href=["']\/fonts\/noto-sans-sc\.css["']/);
-  assert.match(indexHtml, /Noto Sans SC/);
+test('system font entry no longer requests local subsets or a font CDN', () => {
+  assert.doesNotMatch(indexHtml + baseStyles, /noto-sans-sc|Noto Sans SC|as="font"/);
+  assert.match(baseStyles, /--sans:\s*system-ui,/);
   assert.doesNotMatch(indexHtml, /fonts\.googleapis\.com/);
   assert.doesNotMatch(indexHtml, /fonts\.gstatic\.com/);
+});
+
+// 旧版本曾引用的字体文件不随本次改版移除，以兼容旧缓存和离线资源。
+test('legacy local subsets remain available to previously cached stylesheets', () => {
   assert.doesNotMatch(localFontCss, /https?:\/\//);
   assert.equal((localFontCss.match(/@font-face/g) || []).length, 202);
 

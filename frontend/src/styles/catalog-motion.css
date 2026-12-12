@@ -1,0 +1,137 @@
+/* 只在切换、选中、长按和确认时改变位置。主色、信息密度与现有控件保持一致。 */
+:root {
+  --ease-out: cubic-bezier(.2,.75,.25,1);
+  --ease-travel: cubic-bezier(.26,.8,.22,1);
+}
+
+/* 移动的是指示底色，文字和点击目标始终保持在最终位置。 */
+.portal-switch, .portal-chips { isolation: isolate; }
+.portal-switch a, .portal-chip { position: relative; }
+.choice-mark {
+  position: absolute; inset: 0; pointer-events: none; z-index: -1;
+  background: var(--ink); border-radius: inherit; transform-origin: center;
+}
+.portal-switch .choice-mark { background: var(--card); }
+
+/* 灰底承载选项，白色滑块独立移动，文字和可点击范围保持静止。 */
+:is(.portal-actions, .statistics-range, .catalog-display) {
+  position: relative; isolation: isolate; border-radius: 999px; padding: 3px; background: #e8edf1;
+  touch-action: pan-y pinch-zoom; user-select: none;
+  box-shadow: inset 0 1px 2px rgb(25 54 74 / 5%);
+}
+:is(.portal-actions, .statistics-range, .catalog-display) button {
+  position: relative; border-radius: inherit; background: transparent;
+}
+:is(.portal-actions, .statistics-range, .catalog-display) .choice-mark {
+  background: linear-gradient(165deg, #fff 50%, #f8fcff);
+  box-shadow: inset 0 0 0 1px #fff, 0 1px 3px rgb(16 45 66 / 14%), 0 2px 6px rgb(16 45 66 / 5%);
+}
+.is-gliding button { cursor: grabbing; }
+:is(.portal-actions,.statistics-range,.catalog-display).is-gliding .choice-mark {
+  background: rgb(255 255 255 / 82%); box-shadow: inset 0 0 0 1px #fff, 0 3px 9px rgb(16 45 66 / 15%);
+}
+@media (forced-colors: active) {
+  .choice-mark { outline: 2px solid Highlight; }
+}
+.portal-device-row__cart, .mm-quantity button { position: relative; isolation: isolate; }
+.mm-quantity button:disabled { color: var(--text-soft); }
+.portal-device-row__cart.is-holding::after, .mm-quantity button.is-holding::after {
+  content: ""; position: absolute; pointer-events: none; bottom: 1px; height: 3px;
+  inset-inline: 2px; background: currentColor; border-radius: 3px; transform-origin: left;
+}
+.portal-page .modal-overlay, .portal-page .modal { animation: none; }
+.service-dialog-leave-active, .cart-dock-leave-active, .cart-dock-leave-active * { pointer-events: none; }
+.portal-page .portal-cart__tray, .portal-page .portal-cart__clip { min-width: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .portal-tab, .portal-switch a, .portal-chip, .catalog-display button {
+    transition: color 180ms ease, background-color 175ms ease;
+  }
+  .catalog-display button .ui-icon, .portal-back .ui-icon, .portal-tabs__meta .ui-icon {
+    transition: transform 220ms var(--ease-travel);
+  }
+  .portal-back:hover .ui-icon { transform: translateX(-3px); }
+  .portal-tabs__meta a:hover .ui-icon { transform: translate(1.5px,-1.5px); }
+  .catalog-display button:active .ui-icon { transform: scale(.88); }
+  .portal-page :is(.btn,.portal-device-row__cart), .mm-app :is(.mm-button,.mm-quantity button) {
+    transition: background-color .16s, color .16s, border-color .16s, box-shadow .16s, transform .21s var(--ease-out);
+  }
+  .portal-page :is(.btn,.portal-device-row__cart):enabled:active,
+  .mm-app :is(.mm-button,.mm-quantity button):enabled:active {
+    transform: scale(.975); transition-duration: 70ms;
+  }
+  .portal-search { transition: border-color 160ms ease, box-shadow 230ms var(--ease-out); }
+  .portal-search-bar .ui-icon { transition: color 180ms ease; }
+  .portal-search-bar:focus-within .ui-icon { color: var(--brand-deep); }
+  .portal-tab .mm-nav-count { animation: metric-in 200ms var(--ease-out); }
+  .portal-page .portal-empty, .mm-app .mm-empty { animation: surface-in .24s var(--ease-out); }
+  .portal-page .portal-loading { animation: loading-in .18s ease .12s backwards; }
+  .portal-page .panel-next { --travel-x: 16px; }
+  .portal-page .panel-previous { --travel-x: -16px; }
+  .portal-page:not(.portal-page--detail) :is(.panel-next,.panel-previous) {
+    animation: page-in .285s var(--ease-travel);
+  }
+  .mm-app--embedded .mm-content { animation: surface-in .22s var(--ease-out); }
+
+  /* 把加入、选中和长按的反馈限制在按钮内，不移动卡片本身。 */
+  .portal-device-row__cart--active .ui-icon path, .mm-success-symbol .mm-icon path {
+    stroke-dasharray: 32; animation: write-check .33s var(--ease-travel);
+  }
+  .mm-app--public .mm-quantity { animation: quantity-in .24s var(--ease-travel); }
+  .mm-app--public .mm-quantity button:first-child { animation: step-minus .235s var(--ease-out); }
+  .mm-app--public .mm-quantity button:last-child { animation: step-plus .235s var(--ease-out); }
+  .mm-app--public .mm-quantity.is-full { transition: background-color .18s; background: #d2edf3; }
+  .mm-app--public .is-holding::after { animation: hold-progress 600ms linear both; }
+  .mm-app--public .mm-quantity button:first-child.is-holding::after { transform-origin: right; }
+  .mm-toast-enter-active { transition: opacity .16s ease, translate .25s var(--ease-travel); }
+  .mm-toast-leave-active { transition: opacity .15s ease-in, translate .15s ease-in; }
+  .mm-toast-enter-from, .mm-toast-leave-to { opacity: 0; translate: 0 -10px; }
+
+  /* 弹窗进出分别控制遮罩和面板，离开期间不抢下一次点击。 */
+  .service-dialog-enter-active { transition: opacity .27s var(--ease-out); }
+  .service-dialog-leave-active { transition: opacity .165s ease-in; }
+  .service-dialog-enter-from, .service-dialog-leave-to { opacity: 0; }
+  .service-dialog-enter-active :is(.mm-modal,.modal) { transition: transform .27s var(--ease-travel); }
+  .service-dialog-leave-active :is(.mm-modal,.modal) { transition: transform .165s ease-in; }
+  .service-dialog-enter-from :is(.mm-modal,.modal) { transform: translateY(16px) scale(.975); }
+  .service-dialog-leave-to :is(.mm-modal,.modal) { transform: translateY(8px) scale(.987); }
+
+  /* 浏览器支持视图过渡时，仅将前几屏的照片从网格平移至列表，正文不缩放。 */
+  /* 图文切换采用新控件的实时画面，避免根快照留下双重图标。 */
+  .catalog-reflow .catalog-display { view-transition-name: layout-switch; }
+  .catalog-reflow::view-transition-old(layout-switch) { display: none; }
+  .catalog-reflow::view-transition-new(layout-switch) { animation: none; mix-blend-mode: normal; }
+  .catalog-reflow .portal-device-row__media { view-transition-name: var(--catalog-photo,none); }
+  .catalog-reflow::view-transition-group(*) { animation-duration: .36s; animation-timing-function: var(--ease-travel); }
+  .catalog-reflow::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+  .catalog-reflow::view-transition-new(root) { animation: loading-in .25s var(--ease-out) both; mix-blend-mode: normal; }
+  .catalog-reflow::view-transition-old(*), .catalog-reflow::view-transition-new(*) { object-fit: cover; }
+  .catalog-reflow::view-transition { pointer-events: none; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .portal-device-row__media img { transition: transform .44s var(--ease-travel), opacity .24s ease; }
+  .portal-device-row__link:hover .portal-device-row__media img { transform: scale(1.03); }
+  .portal-device-row__content strong { transition: color .17s ease; }
+  .portal-device-row__link:hover .portal-device-row__content strong { color: var(--brand-deep); }
+}
+@media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
+  .service-dialog-enter-from .mm-modal { transform: translateY(46px); }
+  .service-dialog-leave-to .mm-modal { transform: translateY(26px); }
+}
+@media (max-width: 560px) and (prefers-reduced-motion: no-preference) {
+  .service-dialog-enter-from .modal { transform: translateY(46px); }
+  .service-dialog-leave-to .modal { transform: translateY(26px); }
+}
+@keyframes surface-in { from { opacity: .18; transform: translateY(6px); } }
+@keyframes page-in { from { opacity: .2; transform: translateX(var(--travel-x)); } }
+@keyframes loading-in { from { opacity: 0; } }
+@keyframes step-minus { from { translate: 8px 0; } }
+@keyframes step-plus { from { translate: -8px 0; } }
+@keyframes quantity-in { from { opacity: .5; transform: scaleX(.94); } }
+@keyframes metric-in { from { opacity: .15; transform: translateY(4px); } }
+@keyframes hold-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes write-check { from { stroke-dashoffset: 32; } to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-page *, .mm-app * { transition: none !important; animation: none !important; }
+}

@@ -10,8 +10,20 @@
 
 生产必须独立配置 ADMIN_PASSWORD_HASH、EMAIL_CONFIG_KEY 和 HTTPS，关闭 MATERIALS_DEMO。更多部署步骤见 DEPLOY.md。没有预置服务器、真实账号或自动发布目标。
 
-物资用户端视觉层为 frontend/src/styles/materials-public.css，全部规则限定于 .mm-app--public，只有非嵌入的 MaterialsPage 使用此根类。请勿将该视觉层改为 body、全局 button 等选择器，避免改变设备系统或统一管理后台。原 materials.css 继续提供物资页面基础布局与后台嵌入样式。物资公共页的动效遵守 prefers-reduced-motion，毛玻璃提供实色回退；表单维持 16px 文字，避免手机端输入时缩放。
+## 借还前端
 
-设备与物资公共页的双向入口由 portal-links.css 提供：设备页的“物资借用”位于借还导航中，物资页的“设备借还”位于页头。物资后台视觉层为 materials-admin.css，限定 .mm-app--embedded 与 .admin-page--materials；后者仅在登录后选中物资区域时生效。后台输入框和正文至少 16px，辅助信息保持 14px；表格在窄屏横向滚动，交互目标至少 44px，动画遵守减少动态效果偏好。
+- 设备端 /borrow 与团委物资 /materials 复用 components/PortalHeader.js、CatalogTools.js、CatalogCart.js 和 SiteFooter.js。顶部切换业务，第二行选择借还或录入，搜索、分类、图片和列表模式及底部清单使用同一布局。管理端同样使用静态页脚，备案链接只在配置后出现。保留首页 DB-IP 署名。
+- services/catalog-session.js 在当前标签页 sessionStorage 中保存图片或列表偏好，以及按业务隔离的物品编号和数量。初次加载以最新可借目录恢复，缺货不恢复，超出库存时数量下调。禁止在清单里存姓名、手机号、借用凭证或表单内容。存储不可用时仍可完成当前页借还。两类清单分开提交。
+- pages/BorrowPage.js 处理设备借还、扫码详情和本机记录，components/MotionDeviceCard.tsx 渲染设备卡片。pages/MaterialsPage.js 处理物资借还、入库与嵌入后台。两类清单均先核对再填表，物资可以在清单里直接输入数量。pages/AdminPage.js 负责登录、业务分区与权限菜单。/admin 和 /materials/admin 使用同一登录，后者默认进入物资库存，实际可见菜单受账号权限限制。
+- 上述源码位于 frontend/src/。styles/base.css 定义全局色彩与控件，portal-links.css 定义公共页头、工具栏和列表，borrow.css 定义卡片、清单和设备业务样式。materials.css 负责物资表单、记录和弹窗，materials-public.css 在 .mm-app--public 内补充物资目录，materials-admin.css 在 .mm-app--embedded 内补充后台表格。admin.css 和 admin-areas.css 控制统一后台及管理区切换，assets/camera.svg 用于后台登录。
+- main.js 为两个公开目录处理站内切换及前进后退。services/catalog-motion.js 控制卡片重排、分类选中和照片视图过渡。图片与列表、后台统计时段支持点击、拖动选中块或方向键切换。触摸取消不提交，长按物资加减的 600 毫秒规则不变。
+- components/GlassOptics.js、services/interaction-light.js 和 styles/glass.css 提供导航与清单的边缘光影及局部按钮反馈。正文、库存及表单保持实底。styles/catalog-motion.css、catalog-cart-motion.css 分别控制目录和清单动效。无视图过渡或滤镜支持时仍可操作，尊重系统减少动态效果设置。
+- services/borrow-outcome.js 校验批量设备和物资整单的成功条件。components/SuccessBurst.js 只在新借用完整成功、当前查询内的设备全部归还或一张物资单全部结清后局部播放一次，最长 800 毫秒。部分完成、冲突、重复请求、待审核和随意点击均不庆祝。列表不监听滚动来重播入场，桌面和触屏观感由维护者手动验收。
 
-实盘盘点使用 POST /api/v2/admin/materials/:id/stocktake，填写 counted、expected、reason、requestId；只改变完好在库量，重复请求不重复调整，库存变化返回409。累计消耗提醒仅对借用记录管理员显示。运维只读报告与恢复演练流程见 OPERATIONS.md。
+## 字体、动画与升级兼容
+
+- 常用页面使用 styles/base.css 中的系统字体栈。旧 Noto 子集文件保留给旧缓存，当前入口不引用清单。pages/AnswersPage.js 和 styles/answers.css 负责书封、翻页、再次抽取与分享。仅挂载答案页时加载专用的本地字体。所有答案由本地数组选取，不收集用户问题。
+- 设备和物资共用 PortalHeader.js 的借还主操作区。portal-links.css 让主操作平分录入和管理入口以外的可用空间，services/liquid-lens.js 按画布像素上限计算采样倍率。物资的「还物资」仍进入 mine 归还与记录，次要按钮仍进入 entry 录入。主操作、图文显示、统计范围支持点击、拖动和键盘。services/liquid-lens.js 用局部画布重绘短控件的文字与图标，按曲面采样，不截图、不读取用户输入。动画结束释放画布，无法读取或用户要求减少动态、透明效果时使用原生控件。
+- 物资目录先建立本机访客关联，借用记录随后加载，录入历史按需查询。待提交的借用跨页结束后再恢复清单。查询条件改变后忽略过期响应。长按仍为 600 毫秒，卡片输入 0 取消，超量输入保持原值。
+- 物资公开页样式限定 .mm-app--public，后台样式限定 .mm-app--embedded 或对应后台分区。公共表单保持至少 16px，窄屏表格可横向滚动。实盘盘点使用 POST /api/v2/admin/materials/:id/stocktake，填写 counted、expected、reason、requestId，只改变完好在库量。重复请求不重复调整，库存变动返回 409。累计消耗提醒仅供具有物资借用记录权限的管理员查看，运行维护仅供超级管理员使用。见 [运维说明](OPERATIONS.md)。
+- 更新前核对目标是否包含 f4975b2 的运维和库存能力。只针对已有该版本的环境，前端重建即可。若基线缺失，需连同服务器接口、权限、测试及运维代码一起审查、构建和重启。在独立候选目录构建，保留设备、物资和站点会话各自的数据库、上传文件及二维码。不得用演示库覆盖现有数据。

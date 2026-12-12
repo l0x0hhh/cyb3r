@@ -1,0 +1,140 @@
+/* 滑块移动时折射文字和图标。库存与输入面板保持实底，折射层不参与点击。 */
+.moving-lens {
+  position: absolute; left: 0; top: 0; z-index: 2; display: block; max-width: none;
+  border-radius: 999px; pointer-events: none; user-select: none;
+  background: linear-gradient(159deg, #fff 2%, #e3f5fa 48%, #f9fcff 88%);
+  box-shadow: inset 0 0 0 1px #fff, inset 0 2px 3px rgb(255 255 255 / 84%),
+    inset 0 -2px 4px rgb(65 140 168 / 30%), inset 2px 0 4px rgb(114 184 206 / 25%),
+    0 4px 13px rgb(19 64 82 / 17%), 0 1px 3px rgb(19 64 82 / 9%);
+}
+@media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .moving-lens { display: none; }
+}
+.glass-optics { position: absolute; width: 0; height: 0; pointer-events: none; }
+.portal-header, .admin-nav {
+  isolation: isolate;
+  background-image: linear-gradient(113deg, #102e40, #0d374d 58%, #103246);
+}
+.portal-header { position: relative; }
+.portal-header::before, .admin-nav::before {
+  content: ""; position: absolute; pointer-events: none; inset: 0; z-index: -1;
+  background: linear-gradient(113deg, transparent 29%, rgb(29 176 190 / 13%) 46%, rgb(86 180 221 / 7%) 53%, transparent 68%) 40% 50% / 205% 100%;
+}
+.portal-switch {
+  --glint-x: 20%; --glint-y: -8px;
+  position: relative;
+  border: 1px solid rgb(200 235 255 / 26%); border-radius: 999px;
+  background: #193e51;
+  box-shadow: 0 3px 9px rgb(6 24 40 / 16%), inset 0 1px rgb(255 255 255 / 16%), inset 0 -1px 2px rgb(4 26 38 / 24%);
+}
+.portal-switch a { border-radius: 999px; color: #effaff; }
+.portal-switch a[aria-current="page"] { color: #0d364b; }
+.portal-switch .choice-mark {
+  background: linear-gradient(158deg, rgb(255 255 255 / 98%), rgb(226 248 255 / 94%) 72%, rgb(211 241 249 / 97%));
+  border: 1px solid rgb(255 255 255 / 78%);
+  box-shadow: 0 2px 5px rgb(3 20 34 / 22%), inset 0 1px 1px #fff, inset 0 -2px 3px rgb(74 149 174 / 16%);
+}
+.portal-switch::after, .portal-cart__bar::after {
+  content: ""; position: absolute; pointer-events: none; inset: 0; border-radius: inherit;
+  background: radial-gradient(100px 52px at var(--glint-x,28%) var(--glint-y,0%), rgb(221 247 255 / 14%), transparent 100%);
+  opacity: 0;
+}
+.portal-tabs { box-shadow: 0 3px 12px rgb(12 44 63 / 3%); }
+.portal-cart__bar {
+  isolation: isolate; position: relative; min-height: 58px;
+  background: #11384d; border: 1px solid rgb(185 231 246 / 45%); border-radius: 19px;
+  box-shadow: 0 12px 28px -8px rgb(9 34 53 / 32%), 0 2px 6px rgb(9 38 57 / 10%),
+    inset 0 1px 0 rgb(255 255 255 / 20%), inset 0 -1px 1px rgb(8 29 41 / 32%);
+}
+.portal-cart__bar strong { color: #b2f4fc; }
+.portal-cart__bar::before, .portal-switch::before {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; content: "";
+  background: linear-gradient(168deg, rgb(175 222 241 / 11%), transparent 50%, rgb(56 201 211 / 8%));
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .portal-tabs {
+    background: rgb(255 255 255 / 84%); border-bottom-color: rgb(163 190 203 / 38%);
+    -webkit-backdrop-filter: saturate(140%) blur(19px); backdrop-filter: saturate(140%) blur(19px);
+  }
+  .portal-switch {
+    background: rgb(255 255 255 / 7%);
+    -webkit-backdrop-filter: saturate(125%) blur(10px); backdrop-filter: saturate(125%) blur(10px);
+  }
+  .portal-cart__bar {
+    background-color: rgb(10 45 65 / 85%);
+    -webkit-backdrop-filter: saturate(155%) blur(17px); backdrop-filter: saturate(155%) blur(17px);
+  }
+}
+/* 只折射边缘 6px 的光带，数字和文本不经过滤镜。 */
+@supports (backdrop-filter: url("#campus-lens")) and (mask-composite: exclude) {
+  .portal-cart__bar::before, .portal-switch::before {
+    padding: 6px; box-sizing: border-box; backdrop-filter: url("#campus-lens") saturate(165%);
+    mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+    mask-composite: exclude;
+    box-shadow: inset 0 1px 2px rgb(224 252 255 / 22%), inset 0 -1px 1px rgb(188 235 254 / 16%);
+  }
+}
+:where(button.btn,button.mm-button) { position: relative; }
+.press-wave {
+  position: absolute; display: block; inset: 0; overflow: hidden; pointer-events: none;
+  border-radius: inherit; z-index: 1;
+}
+.press-wave > span { position: absolute; border-radius: 50%; background: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .portal-header::before, .admin-nav::before { animation: campus-light 23s ease-in-out infinite alternate; }
+  .portal-switch::after, .portal-cart__bar::after { transition: opacity .25s var(--ease-out); }
+  .portal-switch:active .choice-mark { scale: .975; }
+  .portal-switch .choice-mark { transition: scale .22s var(--ease-travel); }
+}
+@keyframes campus-light { from { background-position: 14% 50%; } to { background-position: 84% 50%; } }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .portal-switch:hover::after, .portal-cart__bar:hover::after { opacity: 1; }
+  :is(.portal-brand,.nav-brand,.login-brand) picture {
+    position: relative; display: block; isolation: isolate;
+  }
+  :is(.portal-brand,.nav-brand,.login-brand) picture::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(111deg, transparent 40%, rgb(240 254 255 / 48%) 50%, transparent 60%) 100% 50% / 300% 100%;
+    -webkit-mask: url('/assets/jnu-cyber-security-emblem.webp') center/contain no-repeat;
+    mask: url('/assets/jnu-cyber-security-emblem.webp') center/contain no-repeat;
+    opacity: 0;
+  }
+  :is(.portal-brand,.nav-brand,.login-brand) picture:hover::after { animation: emblem-light .76s var(--ease-travel); }
+  .portal-device-row {
+    transition: translate .28s var(--ease-travel), border-color .2s ease, box-shadow .32s var(--ease-out);
+  }
+  .portal-device-row:not(.catalog-list .portal-device-row):hover {
+    translate: 0 -3px; border-color: #bed2dc;
+    box-shadow: 0 14px 28px -11px rgb(14 51 73 / 15%), 0 3px 7px rgb(14 51 73 / 4%);
+  }
+  .portal-device-row--selected:not(.catalog-list .portal-device-row):hover {
+    border-color: var(--brand); box-shadow: var(--selected-ring), 0 13px 27px -10px rgb(15 55 75 / 16%);
+  }
+}
+@keyframes emblem-light { 0% { opacity: 0; } 22%,72% { opacity: 1; } 100% { background-position: 0 50%; opacity: 0; } }
+
+/* 彩纸在成功消息上方散开，不覆盖文案、单号或下一步操作。 */
+.portal-feedback { position: relative; }
+.mm-toast-message--complete { top: max(65px, env(safe-area-inset-top)); }
+.mm-success-symbol { display: grid; place-items: center; position: relative; padding-top: 38px; }
+.mm-success-symbol .mm-icon { width: 42px; height: 42px; background: var(--moss-bg); border-radius: 50%; padding: 8px; }
+.success-burst {
+  display: block; position: absolute; z-index: 1; pointer-events: none; user-select: none;
+  top: 0; left: 50%; width: 246px; height: 64px; transform: translate(-50%,-100%); overflow: hidden;
+}
+.mm-success-symbol .success-burst { top: 55px; }
+.success-burst i {
+  position: absolute; bottom: 2px; left: calc(50% - 21px); width: 4px; height: 8px;
+  opacity: 0; border-radius: 1px;
+}
+.success-burst i:nth-child(even) { left: calc(50% + 17px); }
+.success-burst i:nth-child(3n) { height: 5px; width: 5px; border-radius: 50%; }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .portal-tabs { background: var(--card); }
+  .portal-cart__bar, .portal-switch { background: var(--ink); }
+  .portal-cart__bar::before, .portal-switch::before { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .success-burst, .press-wave { display: none; }
+  .mm-success-symbol { padding-top: 0; }
+}

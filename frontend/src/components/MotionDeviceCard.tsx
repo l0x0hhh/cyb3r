@@ -1,7 +1,6 @@
-// 用户端设备卡片：渲染明确类型的展示数据，保留原生链接/按钮及图片事件。
+// 用稳定编号关联重排前后的卡片，图片与列表切换时只移动实物照片。
+import UiIcon from './UiIcon.js';
 import { computed, defineComponent, type PropType } from 'vue';
-import { motion } from 'motion-v';
-import { getDeviceCardMotionProps } from './borrow-motion.js';
 import type { CardImageLoadPayload, DeviceCardEntry, DeviceCardPresentation, PortalDevice } from '../types/device';
 
 export default defineComponent({
@@ -9,8 +8,7 @@ export default defineComponent({
   props: {
     entry: { type: Object as PropType<DeviceCardEntry>, required: true },
     presentation: { type: Object as PropType<DeviceCardPresentation>, required: true },
-    inCart: { type: Boolean, default: false },
-    prefersReducedMotion: { type: Boolean, default: false }
+    inCart: { type: Boolean, default: false }
   },
   emits: {
     'open-device': (deviceId: string) => typeof deviceId === 'string',
@@ -39,29 +37,26 @@ export default defineComponent({
       const item = device.value;
       const view = props.presentation;
       const imageSource = view.imageSource;
-      const supportsViewport = typeof window !== 'undefined' && typeof window.IntersectionObserver === 'function';
-      const motionProps = getDeviceCardMotionProps(props.prefersReducedMotion, supportsViewport);
 
       return (
-        <motion.article
-          {...motionProps}
+        <article
+          data-catalog-id={item.id}
           class={[
             'portal-device-row',
             'portal-device-row--' + view.categoryClass,
             { 'portal-device-row--selected': props.inCart }
           ]}
-          style={{ '--card-index': props.entry.index }}
         >
           <a
             href={'/borrow?id=' + item.id}
             data-device-id={item.id}
-            role="button"
+            aria-label={'查看设备详情：' + item.name + ' ' + item.model}
             onClick={openDevice}
             class="portal-device-row__link"
           >
             <span
               class="portal-device-row__media"
-              style={{ aspectRatio: view.aspectRatio }}
+              style={{ aspectRatio: view.aspectRatio, '--catalog-photo': props.entry.index < 16 ? 'inventory-' + props.entry.index : 'none' }}
             >
               {view.hasImage ? (
                 <img
@@ -78,14 +73,16 @@ export default defineComponent({
                   onError={() => emit('image-error', imageSource)}
                 />
               ) : (
-                <span class="portal-image-placeholder portal-image-placeholder--small">暂无图片</span>
+                <span class="portal-image-placeholder portal-image-placeholder--small">
+                  <span class="portal-device-row__icon" aria-hidden="true" innerHTML={view.categoryIcon}></span>
+                  暂无图片
+                </span>
               )}
             </span>
             <span class="portal-device-row__content">
-              <span class="portal-device-row__icon" innerHTML={view.categoryIcon}></span>
               <strong>{item.name}</strong>
-              <span>{item.model}</span>
-              <small>{item.location || '位置未填写'}</small>
+              <span class="portal-device-row__model">{item.model}</span>
+              <small><UiIcon name="pin" />{item.location || '位置未填写'}</small>
             </span>
           </a>
           {item.status === 'available' && item.operationalStatus !== 'offline' ? (
@@ -93,12 +90,14 @@ export default defineComponent({
               type="button"
               class={['portal-device-row__cart', { 'portal-device-row__cart--active': props.inCart }]}
               aria-pressed={props.inCart}
+              aria-label={item.name + (props.inCart ? '，从清单移除' : '，加入借用清单')}
               onClick={toggleCart}
             >
-              {props.inCart ? '已加入 ✓' : '＋ 加入借用'}
+              <UiIcon key={props.inCart ? 'selected' : 'add'} name={props.inCart ? 'check' : 'plus'} />
+              {props.inCart ? '已加入清单' : '加入清单'}
             </button>
           ) : null}
-        </motion.article>
+        </article>
       );
     };
   }

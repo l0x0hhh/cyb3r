@@ -1,0 +1,222 @@
+/* 两个目录共用图片卡片和清单。借还详情与手机返回定位只作用于设备。 */
+.portal-page:not(.portal-page--feed) .portal-main { max-width: 720px; margin-inline: auto; }
+.portal-section__heading--stack { margin-bottom: 22px; }
+.portal-other-device-entry { min-height: 42px; color: var(--brand-deep); }
+
+/* 瀑布流的列由页面按顺序分配，媒体比例由每台设备的保存值决定。 */
+.portal-device-list--waterfall { display: flex; align-items: flex-start; gap: var(--catalog-gap); }
+.portal-device-list__column { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; gap: var(--catalog-gap); }
+.portal-device-row {
+  --inset: 16px;
+  width: 100%; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow-sm); transition: border-color .18s, box-shadow .18s;
+}
+@media (hover: hover) {
+  .portal-device-row:where(:hover) { border-color: var(--control-line); box-shadow: 0 4px 14px rgb(16 46 64 / 6%); }
+}
+.portal-device-row--selected { border-color: var(--brand); box-shadow: var(--selected-ring); }
+.portal-device-row__link { width: 100%; text-align: left; min-width: 0; color: inherit; display: flex; flex-direction: column; text-decoration: none; }
+.portal-device-row__link:focus-visible { outline-offset: -3px; }
+.portal-device-row__media { position: relative; width: 100%; min-height: 0; background: var(--media); overflow: hidden; }
+.portal-device-row__media img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+.portal-device-row__content { display: flex; flex-direction: column; padding: var(--inset) var(--inset) 0; }
+.portal-device-row__content strong { font-size: 17px; color: var(--ink); line-height: 1.4; }
+.portal-device-row__model { margin-top: 3px; color: var(--text-soft); font-size: 14px; }
+.portal-device-row__content small {
+  display: flex; align-items: flex-start; gap: 5px; margin-top: 12px; color: var(--ink-soft); font-size: 13px;
+}
+.portal-device-row__content small .ui-icon { margin-top: .15em; color: var(--text-soft); }
+.portal-device-row__icon { display: flex; color: #64889a; }
+.portal-device-row__icon svg { width: 36px; height: 36px; }
+.portal-device-row__cart {
+  margin: 14px var(--inset) var(--inset); min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 5px;
+  border: 1px solid var(--control-line); border-radius: var(--radius-sm); background: var(--card);
+  color: var(--brand-deep); font-size: 14px; font-weight: 600; transition: background-color .16s, color .16s, border-color .16s;
+}
+.portal-device-row__cart:enabled:hover { background: var(--brand-soft); border-color: var(--brand); }
+.portal-device-row__cart--active, .portal-device-row__cart--active:enabled:hover { background: var(--brand-deep); border-color: var(--brand-deep); color: white; }
+.portal-media-image { opacity: 0; transform: none; transform-origin: center; transition: opacity .3s ease; }
+.portal-media-image.is-loaded { opacity: 1; }
+.portal-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 12px; padding: 8px 0; color: var(--brand-deep); font-size: 14px; font-weight: 600; }
+
+.portal-device-list-view--covered { display: none; }
+.portal-detail-view { min-width: 0; }
+/* 详情页由 Motion 承载时仍保持明确的块级卡片边界和底色。 */
+.portal-detail { display: block; width: 100%; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.portal-detail__media { position: relative; width: 100%; display: flex; align-items: center; justify-content: center; background: var(--media); overflow: hidden; }
+.portal-detail__media img { width: 100%; max-width: 100%; height: auto; display: block; object-fit: contain; object-position: center; }
+.portal-detail__media--fixed { height: var(--detail-media-height, auto); aspect-ratio: var(--detail-media-aspect-ratio, auto); }
+.portal-detail__media--fixed img { width: 100%; max-width: none; height: 100%; max-height: none; object-fit: cover; object-position: 50% var(--detail-media-position-y, 50%); }
+.portal-detail__media--fixed .portal-image-placeholder { height: 100%; min-height: 0; }
+.portal-detail__body { padding: 20px; background: var(--card); }
+.portal-detail__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.portal-detail__heading h2 { font-size: 24px; line-height: 1.25; }
+.portal-detail__heading p { margin-top: 4px; color: var(--text-soft); font-size: 13px; }
+.portal-status { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 5px 10px; border-radius: 9px; font-size: 12px; font-weight: 700; }
+.portal-status__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.portal-status--available { color: var(--moss); background: var(--moss-bg); }
+.portal-status--borrowed { color: var(--clay); background: var(--clay-bg); }
+.portal-status--offline { color: var(--text-soft); background: var(--subtle); }
+.portal-facts { display: grid; gap: 12px; margin: 20px 0; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.portal-facts div { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 12px; }
+.portal-facts dt { color: var(--text-soft); font-size: 12px; }
+.portal-facts dd { font-size: 14px; font-weight: 500; }
+.portal-notice { margin-top: 18px; padding: 13px 14px; border-radius: var(--radius-sm); font-size: 13px; }
+.portal-notice--warning { color: #8f3f2f; background: var(--clay-bg); }
+.portal-borrower { margin-top: 18px; padding: 17px; background: var(--subtle); border-radius: var(--radius-sm); }
+.portal-borrower__title { color: var(--text-soft); font-size: 12px; }
+.portal-borrower__name { margin-top: 3px; font-size: 21px; font-weight: 700; }
+.portal-borrower__meta { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; color: var(--ink-soft); font-size: 12px; }
+.portal-borrower .btn { margin-top: 16px; }
+.portal-lookup { padding: clamp(20px, 4vw, 32px); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.portal-lookup .form-group + .form-group { margin-top: 14px; }
+.portal-lookup .btn { margin-top: 18px; }
+.portal-return-list { display: flex; flex-direction: column; gap: 14px; margin-top: 20px; }
+.portal-return-card { padding: 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.portal-return-card__top { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 14px; margin-bottom: 16px; align-items: start; }
+.portal-return-card__media { aspect-ratio: 4 / 3; overflow: hidden; background: var(--media); border-radius: var(--radius-sm); }
+.portal-return-card__media img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.portal-return-card__content h3 { font-size: 18px; }
+.portal-return-card__content p { margin-top: 2px; color: var(--ink-soft); font-size: 13px; }
+.portal-return-card__content small { display: block; margin-top: 10px; color: var(--text-soft); font-size: 12px; }
+.portal-return-card .btn { margin-top: 14px; }
+/* 批量归还：勾选、全选与统一备注区。 */
+.portal-return-batch { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.portal-return-batch__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.portal-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); cursor: pointer; }
+.portal-check input, .portal-return-card__check input { width: 16px; height: 16px; accent-color: var(--brand-deep); cursor: pointer; }
+.portal-return-batch__count { font-size: 13px; color: var(--ink-soft); }
+.portal-return-card__check { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; cursor: pointer; }
+.portal-return-card--selected { border-color: var(--brand-deep); box-shadow: var(--selected-ring); }
+.portal-image-placeholder { width: 100%; height: 100%; min-height: 150px; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; color: var(--text-soft); background: var(--media); font-size: 13px; }
+.portal-device-row__media .portal-image-placeholder { position: absolute; inset: 0; min-height: 0; }
+.portal-image-placeholder--small { min-height: 100%; font-size: 12px; }
+
+/* 浏览器关联记录只展示脱敏结果，归还仍需在下方核对身份。 */
+.portal-visitor-records { padding: 20px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.portal-visitor-records .portal-section__heading { justify-content: space-between; }
+.portal-visitor-records h2 { font-size: 18px; }
+.portal-visitor-records > p { font-size: 14px; color: var(--text-soft); line-height: 1.7; margin: 10px 0; }
+.portal-visitor-record { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); padding: 14px 0; font-size: 14px; }
+.portal-visitor-record small { display: block; font-size: 13px; color: var(--text-soft); margin-top: 5px; }
+.portal-visitor-record > span { white-space: nowrap; font-size: 13px; color: var(--ink-soft); }
+
+/* 清单独立占用底部空间，折叠时避开页脚，详情或归还时隐藏。 */
+.borrow-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.portal-detail__cart { margin-top: 10px; white-space: normal; }
+.btn.portal-detail__cart--active { color: var(--brand-deep); background: var(--brand-soft); border-color: var(--brand); }
+.portal-batch-list { display: grid; gap: 6px; max-height: 22vh; overflow: auto; }
+.portal-batch-chip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--subtle); font-size: 14px; font-weight: 600; }
+.portal-batch-chip small { color: var(--text-soft); font-weight: 400; font-size: 13px; }
+.portal-cart + .page-footer { padding-bottom: calc(102px + env(safe-area-inset-bottom)); }
+.portal-cart {
+  position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 95;
+  width: min(520px, calc(100% - 28px)); transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.portal-cart__bar {
+  display: flex; align-items: center; gap: 10px; pointer-events: auto;
+  padding: 16px 20px; border-radius: var(--radius); background: var(--ink); color: white;
+  box-shadow: var(--shadow); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.portal-cart__bar strong { margin-left: auto; display: flex; align-items: center; gap: 4px; color: #a1ecf2; font-size: 14px; }
+.portal-cart__panel {
+  pointer-events: auto; padding: 16px; background: var(--card); max-height: calc(100dvh - 170px); overflow-y: auto;
+  overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.portal-cart__panel-header, .portal-cart__items li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.portal-cart__clear { min-height: 44px; color: var(--clay); font-size: 14px; padding: 6px; }
+.portal-cart__items { list-style: none; margin: 4px 0 14px; max-height: 36vh; overflow-y: auto; }
+.portal-cart__items li { padding: 10px 2px; border-top: 1px solid var(--line); }
+.portal-cart__name { min-width: 0; font-size: 14px; font-weight: 600; }
+.portal-cart__name small { display: block; color: var(--text-soft); font-size: 13px; font-weight: 400; margin-top: 2px; }
+.portal-cart__remove { flex: none; width: 44px; height: 44px; border-radius: var(--radius-sm); color: var(--text-soft); background: var(--subtle); font-size: 14px; }
+.portal-cart__remove:hover { color: var(--clay); background: var(--clay-bg); }
+
+/* 借还结果提示固定在顶部导航下方，避免和底部批量借用清单争夺空间。 */
+/* 固定居中不与 Motion 共用 transform；空白区域放过点击，提示按钮仍可操作。 */
+.portal-feedback-host { position: fixed; top: 78px; left: 0; right: 0; z-index: 220; display: flex; justify-content: center; pointer-events: none; }
+.portal-feedback { width: min(440px, calc(100vw - 28px)); pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: rgba(255,255,255,.98); box-shadow: var(--shadow); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.portal-feedback__mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; border-radius: 50%; color: #fff; background: var(--moss); font-size: 16px; font-weight: 800; }
+.portal-feedback__copy { min-width: 0; display: flex; flex: 1; flex-direction: column; gap: 2px; }
+.portal-feedback__copy strong { font-size: 13.5px; line-height: 1.35; }
+.portal-feedback__copy small { color: var(--text-soft); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.portal-feedback__action { flex: none; padding: 7px 10px; border: 1px solid var(--brand); border-radius: 8px; color: var(--brand-deep); background: var(--brand-soft); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background .2s, color .2s, border-color .2s; }
+.portal-feedback__action:hover, .portal-feedback__action:focus-visible { color: #f7feff; background: var(--brand-deep); border-color: var(--brand-deep); }
+.portal-feedback__close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 50%; color: var(--text-soft); background: var(--subtle); font-size: 15px; }
+.portal-feedback__close:hover { color: var(--ink); background: var(--line); }
+.portal-feedback--warning { border-color: #e8d0a1; background: rgba(255,250,238,.97); }
+.portal-feedback--warning .portal-feedback__mark { color: #6e4b16; background: #f4cb76; }
+.portal-feedback--error { border-color: #efc7c0; background: rgba(255,247,245,.97); }
+.portal-feedback--error .portal-feedback__mark { background: var(--clay); }
+
+/* 归还成功后移除卡片并让剩余记录自然补位。 */
+.portal-return-enter-active, .portal-return-leave-active { transition: opacity .22s ease, transform .22s ease; }
+.portal-return-enter-from, .portal-return-leave-to { opacity: 0; transform: translateY(8px); }
+.portal-return-move { transition: transform .22s ease; }
+
+@media (min-width: 561px) {
+  /* PC 恢复原来的居中详情卡，取消向上离场，避免返回时闪烁。 */
+  .portal-page--detail .portal-detail-view { width: min(720px, 100%); margin-inline: auto; }
+  .portal-page--detail .portal-detail-slide-leave-active { transition: none; }
+  .portal-page--detail .portal-detail-slide-leave-to { transform: none; opacity: 1; }
+  .portal-page--detail .portal-detail-view {
+    position: static; overflow: visible; padding: 0; background: transparent;
+  }
+  .portal-page--detail .portal-device-list-view--covered { display: none; }
+}
+
+@media (max-width: 700px) {
+  .portal-other-device-entry { min-height: 38px; font-size: 13px; padding-inline: 11px; }
+  .portal-device-row { --inset: 11px; border-radius: 12px; }
+  .portal-device-row__content strong { font-size: 15px; }
+  .portal-device-row__model, .portal-device-row__content small { font-size: 12px; }
+  .portal-device-row__content small { margin-top: 9px; gap: 3px; }
+  .portal-device-row__cart { font-size: 13px; margin-top: 11px; }
+  .portal-detail__body, .portal-lookup, .portal-return-card { padding: 17px; }
+  .portal-detail__heading h2 { font-size: 21px; }
+  .portal-return-card__top { grid-template-columns: 72px minmax(0, 1fr) auto; gap: 10px; }
+  .portal-return-card__content h3 { font-size: 16px; }
+  .portal-return-card__content small { margin-top: 4px; }
+  .portal-feedback-host { top: 70px; }
+  .portal-feedback { width: calc(100% - 24px); }
+  .portal-feedback__action { padding-inline: 8px; font-size: 12px; }
+}
+@media (max-width: 460px) {
+  .borrow-fields { grid-template-columns: minmax(0, 1fr); }
+  .portal-facts div { grid-template-columns: 64px minmax(0, 1fr); }
+}
+@media (max-width: 365px) {
+  .portal-cart__bar { padding-inline: 12px; gap: 5px; font-size: 13px; }
+  .portal-cart__bar > .ui-icon { display: none; }
+}
+
+@media (max-width: 560px) {
+  /* 移动端详情层独立滚动，不改动根文档滚动状态，返回时列表位置自然保持。 */
+  .portal-page--detail .portal-header { visibility: hidden; margin-bottom: var(--portal-tabs-height); }
+  .portal-page--detail .portal-tabs {
+    position: fixed; top: 0; left: 50%; z-index: 130; width: 100%; max-width: 720px;
+    transform: translateX(-50%); background: var(--card);
+  }
+  .portal-device-list-view--covered { display: block; visibility: hidden; pointer-events: none; }
+  .portal-detail-view {
+    position: fixed; inset: var(--portal-tabs-height) 0 0; z-index: 120; overflow-y: auto;
+    box-sizing: border-box; padding: 8px 14px max(18px, env(safe-area-inset-bottom));
+    background: var(--canvas); overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  }
+  /* 移动端保留详情入场层级感，返回则即时揭示常驻列表以避免反向动画顿挫。 */
+  .portal-detail-slide-enter-active { transition: transform .18s ease-out; }
+  .portal-detail-slide-leave-active { transition: none; }
+  .portal-detail-slide-enter-from { transform: translateX(16px); opacity: 1; }
+  .portal-detail-slide-leave-to { transform: none; opacity: 1; }
+  /* 借用表单属于详情层上一级，避免被固定详情和导航遮挡。 */
+  .portal-page--detail .modal-overlay { z-index: 200; }
+  .portal-detail-view .portal-media-image { filter: none; transform: none; transition: opacity .2s ease; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-feedback, .portal-media-image, .portal-device-row, .portal-detail-slide-enter-active,
+  .portal-return-enter-active,
+  .portal-return-leave-active, .portal-return-move { transition: none !important; }
+}
