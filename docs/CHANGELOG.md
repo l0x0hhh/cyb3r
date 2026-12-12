@@ -60,3 +60,4 @@
 
 - 设备与物资的主操作平分剩余空间，手机布局保持原样。调整高分屏折射采样和拖动边界，增加回归检查。Windows 274 项通过，5 项 Linux 发布测试跳过。
 - 涉及 frontend/src/styles/portal-links.css、frontend/src/services/liquid-lens.js、frontend/src/services/catalog-motion.js、test/portal-motion.test.js、docs/CURRENT_STATUS.md、docs/PROJECT_GUIDE.md 和 docs/CHANGELOG.md。
+- e6d9ecd 已推送至 main。Linux CI、专用发布入口和生产只读检查通过。五个页面、主脚本和样式、公开目录接口及 23 个图片地址已核对，桌面和手机实测待反馈。
