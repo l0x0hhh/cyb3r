@@ -78,3 +78,4 @@
 
 - 维护者确认公开原站备案号，仅允许主域名显示，其他部署支持自有号码。清除本机临时预览配置。280 项测试通过，5 项 Linux 发布测试在 Windows 跳过，三处共用页脚均通过域名和配置组合验证。
 - 涉及 frontend/src/components/SiteFooter.js、test/site-footer.test.js、README.md、docs/CURRENT_STATUS.md、docs/PROJECT_GUIDE.md、docs/CHANGELOG.md。
+- b441904 已通过 Linux CI 并上线。线上资源哈希与本地一致，已核对备案条件、工信部链接、五个入口及公开目录，实机待反馈。
